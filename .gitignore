@@ -1,0 +1,52 @@
+# --- Project Specific ---
+can_env/
+EcuBus-Pro/
+XCPlite/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- C / C++ ---
+# Object files and precompiled headers
+*.o
+*.obj
+*.ko
+*.gch
+*.pch
+
+# Libraries and executables
+*.a
+*.lib
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.app
+
+# Build folders (CMake / Make)
+CMakeFiles/
+CMakeCache.txt
+cmake-build-*/
+Makefile
+
+# --- Node.js (for package-lock.json) ---
+node_modules/
+
+# --- OS & Editors ---
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~
+
