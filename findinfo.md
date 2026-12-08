@@ -53,7 +53,7 @@ Tasks:
 -   Preprocessing and feature extraction module.
 -   Latency and data-quality report.
 
-### Member 2 --- AI Diagnosis and Fault Detection
+### Member 2 --- AI Diagnosis and Fault Detection (Aswin S Tushar)
 
 **Objective:** Build the AI subsystem that identifies abnormal
 behaviour, classifies faults, and explains likely causes.
