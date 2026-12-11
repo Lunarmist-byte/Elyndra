@@ -96,11 +96,11 @@ on a compatible test ECU.
 
 Tasks:
 
--   [ ] Study the target ECU's supported calibration and measurement
+-   [x] Study the target ECU's supported calibration and measurement
     capabilities.
--   [ ] Identify the calibration parameters relevant to the project's
+-   [x] Identify the calibration parameters relevant to the project's
     selected use cases.
--   [ ] Establish the relationship between diagnosed faults and
+-   [x] Establish the relationship between diagnosed faults and
     potentially relevant calibration parameters.
 -   [ ] Distinguish calibration faults from hardware, wiring, sensor,
     and mechanical faults.
