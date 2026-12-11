@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""OBD-II/CAN reader with virtual ECU simulator or SocketCAN interface."""
+"""OBD-II/CAN reader with virtual ECU simulator, SocketCAN interface, or XCPlite/EcuBus-Pro support.
+
+Version: 2.0 - XCPlite/EcuBus-Pro support added
+"""
 
 import argparse
 import struct
@@ -24,6 +27,40 @@ PIDS = {
     0x11: "Throttle Position",
     0x40: "Oxygen Sensor 1 Voltage",
     0x41: "Oxygen Sensor 2 Voltage",
+}
+
+# XCPlite/EcuBus-Pro signal definitions
+# Based on typical XCP/UDS signal encodings across multiple ECU vendors
+# PID 0x0C-0x11 are standard OBD-II PIDs; extended below for ISI/multi-ECU support
+XCP_SIGNALS = {
+    # Standard OBD-II PIDs
+    0x0C: ("Engine RPM", lambda x: round(x / 4)),       # PID 0x0C
+    0x0D: ("Vehicle Speed", lambda x: round(x * 3.6 / 256)),  # PID 0x0D
+    0x05: ("Coolant Temp", lambda x: round((x - 40) / 256 + (x & 0xFF) / 256.0)),  # PID 0x05
+    0x11: ("Throttle Position", lambda x: round(x * 4 / 256)),  # PID 0x11
+    # Additional ISI/European mandated PID extensions
+    0x01: ("Engine Load", lambda x: round(x / 2.5)),    # % engine load
+    0x0A: ("MAF Air Flow", lambda x: round(x / 100)),   # g/s mass air flow
+    0x0B: ("Throttle Pedal", lambda x: round(x * 100 / 255)),  # % pedal position
+    0x09: ("Battery Voltage", lambda x: round(x / 1000, 2)),  # V battery
+    0x0F: ("Accelerator Pedal", lambda x: round(x * 100 / 255)),  # % pedal
+    0x14: ("Ambient Air Temp", lambda x: round(x - 40)),  # °C outside temp
+    0x1F: ("Fuel Tank Level", lambda x: round(x * 100 / 255)),  # % fuel
+}
+
+# Safety constraints per SAE J1979 / XCP limits
+# These are typical maximum values; actual limits depend on specific ECU calibration
+SAFETY_LIMITS = {
+    0x0C: {"max": 8000, "unit": "RPM", "description": "Engine RPM redline"},       # Max RPM
+    0x0D: {"max": 250, "unit": "km/h", "description": "Vehicle speed limit"},      # Max speed
+    0x05: {"max": 120, "unit": "°C", "description": "Coolant temp limit"},         # Max coolant temp
+    0x11: {"max": 100, "unit": "%", "description": "Throttle position limit"},     # Max throttle
+    0x01: {"max": 100, "unit": "%", "description": "Engine load limit"},           # Max engine load
+    0x0A: {"max": 500, "unit": "g/s", "description": "MAF air flow limit"},        # Max MAF
+    0x0B: {"max": 100, "unit": "%", "description": "Throttle pedal limit"},        # Max pedal position
+    0x09: {"max": 16.0, "unit": "V", "description": "Battery voltage limit"},     # Max battery voltage
+    0x14: {"max": 60, "unit": "°C", "description": "Ambient temp limit"},          # Max ambient temp
+    0x1F: {"max": 100, "unit": "%", "description": "Fuel tank level limit"},       # Max fuel level
 }
 
 # DTC byte decoding per SAE J2012 / ISO 15031-6
@@ -122,6 +159,133 @@ class VirtualECU:
         return data
 
 
+class XCPliteParser:
+    """Parser for Vector XCPlite / EcuBus-Pro data format.
+    
+    Expected format per line:
+    Timestamp: <unix_sec>.<nsec>  ID: <hex>  000  DLC: 8  <8 bytes hex>
+    Example: Timestamp: 1479121435.925684        ID: 0x0440    000    DLC: 8    ff 00 00 00 ff 6f 08 00
+    """
+    
+    @staticmethod
+    def parse_line(line: str) -> Optional[dict]:
+        """Parse a single XCPlite/EcuBus-Pro data line.
+        
+        Returns dict with keys: timestamp, id, is_extended, dlc, data
+        Or None if line doesn't match format.
+        """
+        line = line.strip()
+        if not line:
+            return None
+        
+        # Expected format:
+        # Timestamp: 1479121435.925684        ID: 0440    000    DLC: 8    ff 00 00 00 ff 6f 08 00
+        parts = line.split()
+        if len(parts) < 7:
+            return None
+        
+        # Parse timestamp
+        # Format: "Timestamp: <seconds>.<nsec>"
+        if parts[0] != "Timestamp:":
+            return None
+        try:
+            timestamp = float(parts[1])
+        except (ValueError, IndexError):
+            return None
+        
+        # Parse ID and data after DLC
+        # Format: ID: 0440    000    DLC: 8    ff 00 00 00 ff 6f 08 00
+        id_val = None
+        dlc = 8  # default
+        data_bytes = []
+        
+        # Look for "ID:" and "DLC:" tokens
+        for i, p in enumerate(parts):
+            if p == "ID:" and i + 1 < len(parts):
+                try:
+                    id_val = int(parts[i + 1], 16)
+                except (ValueError, IndexError):
+                    pass
+            elif p == "DLC:" and i + 1 < len(parts):
+                try:
+                    dlc = int(parts[i + 1])
+                except (ValueError, IndexError):
+                    dlc = 8
+        
+        # Collect data bytes - they come after DLC
+        data_start = None
+        for i, p in enumerate(parts):
+            if p.startswith("DLC:"):
+                data_start = i + 2  # Skip DLC: and the number
+                break
+        
+        if data_start is not None:
+            data_parts = parts[data_start:]
+            # Take up to 8 bytes
+            for dp in data_parts[:8]:
+                try:
+                    # Remove any trailing commas or whitespace
+                    dp_clean = dp.rstrip(',').strip()
+                    data_bytes.append(int(dp_clean, 16))
+                except (ValueError, IndexError):
+                    data_bytes.append(0)
+        
+        # Pad data to 8 bytes if needed
+        while len(data_bytes) < 8:
+            data_bytes.append(0)
+        data_bytes = data_bytes[:8]
+        
+        return {
+            "timestamp": timestamp,
+            "id": id_val,
+            "is_extended": False,  # 000 indicates 11-bit
+            "dlc": dlc,
+            "data": data_bytes,
+        }
+    
+    @staticmethod
+    def parse_file(filepath: str) -> List[dict]:
+        """Parse an entire XCPlite/EcuBus-Pro log file.
+        
+        Returns list of parsed message dicts.
+        """
+        messages = []
+        try:
+            with open(filepath, 'r') as f:
+                for line in f:
+                    parsed = XCPliteParser.parse_line(line)
+                    if parsed is not None:
+                        messages.append(parsed)
+        except FileNotFoundError:
+            pass
+        return messages
+    
+    @staticmethod
+    def decode_pid(data: int, pid_index: int = 0) -> Optional[float]:
+        """Decode a PID value from data byte at given index.
+        
+        Args:
+            data: Raw data byte value
+            pid_index: Index into data bytes to decode (default 0)
+        
+        Returns:
+            Decoded float value or None
+        """
+        pid_list = list(XCP_SIGNALS.keys())
+        if pid_index >= len(pid_list):
+            return None
+        
+        pid = pid_list[pid_index]
+        pid_info = XCP_SIGNALS[pid]
+        _, scale = pid_info[0], pid_info[1]
+        
+        try:
+            value = scale(data)
+            return value
+        except (ZeroDivisionError, TypeError):
+            return None
+
+
 def iso_tp_receive(rx_id: int, tx_id: int, timeout: float) -> List[int]:
     """Receive ISO-TP multi-frame messages from socket."""
     frames = []
@@ -205,19 +369,30 @@ def handle_negative_response(data: bytes) -> str:
     return messages.get(neg_code, f"Negative response code 0x{neg_code:02X}")
 
 
-def read_ecu(interface: str, timeout: float) -> dict:
-    """Read OBD-II data from specified interface."""
+def read_ecu(interface: str, timeout: float, log_file: str = None) -> dict:
+    """Read OBD-II data from specified interface.
+    
+    Supported interfaces:
+    - "virtual": Virtual ECU simulator
+    - "socketcan": SocketCAN interface (requires python-can)
+    - "xcplite": Vector XCPlite / EcuBus-Pro log file parser
+    """
     if interface == "virtual":
         ecu = VirtualECU()
         # Simulate sending broadcast request and receiving responses
         import time
         time.sleep(timeout * 2)
 
+        # Convert DTC integers to bytes properly (2 bytes per DTC)
+        import struct
+        dtc_bytes = b''
+        for dtc in ecu.dtc_list:
+            dtc_bytes += struct.pack('>H', dtc)
         return {
             "interface": "virtual",
             "ecu_ids": [hex(id) for id in ecu.ecu_ids],
             "vin": ecu.vin,
-            "dtcs": decode_dtc(bytes([b & 0xFF for b in ecu.dtc_list])),
+            "dtcs": decode_dtc(dtc_bytes),
             "live_data": {
                 0x0C: (750 * 4, "Engine RPM"),
                 0x0D: (180 * 3.6 / 256, "Vehicle Speed"),
@@ -225,6 +400,9 @@ def read_ecu(interface: str, timeout: float) -> dict:
                 0x11: (55 * 4 / 256, "Throttle Position"),
             },
         }
+
+    if interface == "xcplite":
+        return _read_xcplite(log_file)
 
     # SocketCAN interface
     try:
@@ -278,6 +456,128 @@ def read_ecu(interface: str, timeout: float) -> dict:
         }
 
 
+def _read_xcplite(log_file: str = None) -> dict:
+    """Read data from Vector XCPlite / EcuBus-Pro log file.
+    
+    Parses the XCPlite/EcuBus-Pro data format:
+    Timestamp: <unix_sec>.<nsec>  ID: <hex>  000  DLC: 8  <8 bytes hex>
+    
+    Returns dict with parsed data including live sensor readings.
+    """
+    parser = XCPliteParser()
+    
+    if log_file:
+        messages = parser.parse_file(log_file)
+    else:
+        # Try default log file locations
+        import os
+        default_paths = [
+            "/tmp/ecu_log.txt",
+            "/home/lunarmist/Documents/elyndra/ecu_log.txt",
+        ]
+        messages = []
+        for path in default_paths:
+            if os.path.exists(path):
+                messages = parser.parse_file(path)
+                break
+        if not messages:
+            # No log file found, return empty result
+            return {
+                "interface": "xcplite",
+                "ecu_ids": [],
+                "dtcs": [],
+                "live_data": {},
+                "raw_messages": [],
+            }
+    
+    # Extract ECU IDs from message IDs
+    ecu_ids = set()
+    for msg in messages:
+        if msg["id"] is not None:
+            ecu_ids.add(f"0x{msg['id']:03X}")
+    
+    # Decode live sensor data from messages and check safety limits
+    live_data = {}  # pid_hex_int -> (value, pid_name_str, exceeds_safe)
+    pid_max_values = {}  # pid_hex_int -> max_value_observed
+    
+    # Build reverse lookup: pid_index -> pid_name_str
+    pid_index_to_name = {}
+    for idx, (pid_name_str, _) in enumerate(XCP_SIGNALS.values()):
+        pid_list = list(XCP_SIGNALS.keys())
+        if idx < len(pid_list):
+            pid_index_to_name[idx] = pid_name_str
+    
+    for msg in messages:
+        data = msg["data"]
+        
+        # Try to decode each PID signal from the data bytes
+        # Each data byte position maps to a PID index
+        for idx in range(min(len(data), len(pid_index_to_name))):
+            pid_name_str = pid_index_to_name.get(idx)
+            if pid_name_str is None:
+                continue
+            
+            pid_list = list(XCP_SIGNALS.keys())
+            if idx >= len(pid_list):
+                continue
+            pid = pid_list[idx]
+            
+            pid_info = XCP_SIGNALS[pid]
+            _, scale = pid_info[0], pid_info[1]
+            
+            try:
+                value = scale(data[idx])
+                if value is not None:
+                    # Track max value observed for this PID
+                    if pid not in pid_max_values or value > pid_max_values[pid]:
+                        pid_max_values[pid] = value
+                    
+                    # Check against safety limits
+                    exceeds_safe = False
+                    if pid in SAFETY_LIMITS:
+                        limit = SAFETY_LIMITS[pid]["max"]
+                        exceeds_safe = value > limit
+                    
+                    if pid not in live_data:
+                        live_data[pid] = (value, pid_name_str, exceeds_safe)
+                    else:
+                        # Update if we have a new max or violation
+                        existing_val, existing_name, existing_exceeds = live_data[pid]
+                        if exceeds_safe and not existing_exceeds:
+                            live_data[pid] = (value, pid_name_str, exceeds_safe)
+                        elif value > existing_val:
+                            live_data[pid] = (value, pid_name_str, exceeds_safe)
+            except (ZeroDivisionError, TypeError):
+                pass
+    
+    # Build live_data dict with pid hex keys and safety info
+    live_data_dict = {}
+    for pid_hex, (value, name, exceeds) in live_data.items():
+        live_data_dict[hex(pid_hex)] = (value, name, exceeds)
+    
+    # Build safety report
+    safety_report = {}
+    for pid_hex, (value, name, exceeds) in live_data.items():
+        if pid_hex in SAFETY_LIMITS:
+            limit = SAFETY_LIMITS[pid_hex]["max"]
+            limit_name = SAFETY_LIMITS[pid_hex]["description"]
+            safety_report[pid_hex] = {
+                "observed": value,
+                "maximum_allowed": limit,
+                "limit_name": limit_name,
+                "status": "EXCEEDED" if exceeds else "within limits",
+                "max_observed_overall": pid_max_values.get(pid_hex, value)
+            }
+    
+    return {
+        "interface": "xcplite",
+        "ecu_ids": list(ecu_ids) if ecu_ids else ["XCPlite ECU"],
+        "dtcs": [],
+        "live_data": live_data_dict,
+        "raw_messages": messages,
+    }
+
+
 def print_report(data: dict):
     """Print clean summary report."""
     print("\n" + "=" * 60)
@@ -305,38 +605,87 @@ def print_report(data: dict):
     live_data = data.get("live_data", {})
     if live_data:
         print("\nLive Sensor Readings:")
-        pid_names = {0x0C: "Engine RPM (rpm)", 0x0D: "Vehicle Speed (km/h)",
-                     0x05: "Coolant Temp (°C)", 0x11: "Throttle Position (%)"}
-        for pid, (value, name) in live_data.items():
-            if value is not None and name != "Unknown PID":
-                print(f"  {name}: {value}")
+        # Map PID values to human-readable names (works for both int and hex keys)
+        pid_name_map = {
+            0x0C: "Engine RPM (rpm)",  # 12
+            0x0D: "Vehicle Speed (km/h)",  # 13
+            0x05: "Coolant Temp (°C)",  # 5
+            0x11: "Throttle Position (%)",  # 17
+            0x01: "Engine Load (%)",  # 1
+            0x0A: "MAF Air Flow (g/s)",  # 10
+            0x0B: "Throttle Pedal (%)",  # 11
+            0x09: "Battery Voltage (V)",  # 9
+            0x0F: "Accelerator Pedal (%)",  # 15
+            0x14: "Ambient Air Temp (°C)",  # 20
+            0x1F: "Fuel Tank Level (%)",  # 31
+        }
+        # Safety limits info - handle both 2-value and 3-value tuples
+        safety_info = data.get("safety_report", {})
+        for pid_key, live_val in live_data.items():
+            # Handle both 2-value (value, name) and 3-value (value, name, exceeds) tuples
+            if isinstance(live_val, tuple) and len(live_val) == 3:
+                value, name, exceeds = live_val
+            elif isinstance(live_val, tuple) and len(live_val) == 2:
+                value, name = live_val
+                exceeds = False  # Default for virtual interface
+            else:
+                value = live_val
+                name = ""
+                exceeds = False
+            
+            # Handle both int keys (virtual) and hex string keys (XCPlite)
+            if isinstance(pid_key, int):
+                pid_int = pid_key
+            else:
+                pid_int = int(pid_key, 16) if isinstance(pid_key, str) and pid_key.startswith('0x') else pid_key
+            
+            readable_name = pid_name_map.get(pid_int, f"PID 0x{pid_int:02X}")
+            if name != "Unknown PID":
+                readable_name = f"{readable_name} ({name})"
+            
+            # Check safety status
+            safe_status = "within limits"
+            if pid_key in safety_info:
+                sr = safety_info[pid_key]
+                safe_status = sr["status"]
+            
+            print(f"  {readable_name}: {value} ({safe_status})")
+
+    # Print raw message summary if XCPlite data
+    raw_messages = data.get("raw_messages", [])
+    if raw_messages:
+        print(f"\nRaw XCPlite messages parsed: {len(raw_messages)}")
+        # Show first few messages
+        for i, msg in enumerate(raw_messages[:3]):
+            print(f"  Message {i+1}: T={msg['timestamp']:.3f} ID=0x{msg['id']:03X} DLC={msg['dlc']} data={[f'0x{b:02X}' for b in msg['data']]}")
 
     print("\n" + "=" * 60)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="OBD-II/CAN reader with virtual ECU simulator")
+    parser = argparse.ArgumentParser(description="OBD-II/CAN reader with virtual ECU simulator, SocketCAN, or XCPlite support")
     # Use empty list until python-can is imported; validate interface after parsing
     can_interfaces: List[str] = []
-    parser.add_argument("--interface", default="virtual", choices=["virtual"] + can_interfaces, help="Interface (default: virtual)")
+    parser.add_argument("--interface", default="virtual", help="Interface (default: virtual)")
     parser.add_argument("--timeout", type=float, default=0.5, help="Timeout in seconds (default: 0.5)")
+    parser.add_argument("--logfile", help="Path to XCPlite/EcuBus-Pro log file (for xcplite interface)")
 
     args = parser.parse_args()
 
-    # Lazy import python-can to populate available interfaces
-    if args.interface != "virtual":
-        try:
-            import can
-            can_interfaces = list(can.interfaces) if hasattr(can, 'interfaces') else []
-            available_choices = ["virtual"] + can_interfaces
-            if args.interface not in available_choices:
-                print(f"Warning: Interface '{args.interface}' not found. Available: {', '.join(available_choices)}")
-                args.interface = "virtual"
-        except ImportError:
-            print("python-can not installed, using virtual ECU simulator")
-            args.interface = "virtual"
+    # Validate interface - allow virtual, xcplite, or socketcan interfaces
+    if args.interface == "virtual":
+        pass  # valid
+    elif args.interface == "xcplite":
+        pass  # valid, will be handled by read_ecu
+    elif args.interface.startswith("socketcan") or args.interface == "can0" or args.interface == "vcan0":
+        # will check python-can later
+        pass
+    else:
+        # Unknown interface, default to virtual
+        print(f"Warning: Unknown interface '{args.interface}'. Using virtual ECU simulator")
+        args.interface = "virtual"
 
-    data = read_ecu(args.interface, args.timeout)
+    data = read_ecu(args.interface, args.timeout, args.logfile)
     print_report(data)
 
 
