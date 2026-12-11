@@ -1,0 +1,123 @@
+{
+  "calibration_parameters": [
+    {
+      "pid": "0x05",
+      "name": "Coolant Temperature",
+      "unit": "°C",
+      "range": "[40, 120]",
+      "description": "Engine coolant temperature measurement",
+      "faults_related": [
+        "Overheating condition",
+        "Thermostat stuck closed",
+        "Temperature sensor failure"
+      ],
+      "calibration_adjustments": [
+        {"parameter": "temp_offset", "adjustment_type": "shift", "default": 0.0}
+      ]
+    },
+    {
+      "pid": "0x0D",
+      "name": "Vehicle Speed",
+      "unit": "km/h",
+      "range": "[0, 250]",
+      "description": "Vehicle speed measurement",
+      "faults_related": [
+        "Speed sensor failure",
+        "Wheel speed sensor intermittent",
+        "Transmission slip detection"
+      ],
+      "calibration_adjustments": [
+        {"parameter": "speed_calibration_factor", "adjustment_type": "scale", "default": 1.0}
+      ]
+    },
+    {
+      "pid": "0x0C",
+      "name": "Engine RPM",
+      "unit": "RPM",
+      "range": "[ idle, 8000]",
+      "description": "Engine revolutions per minute",
+      "faults_related": [
+        "Idle air control system malfunction",
+        "Fuel system lean/rich condition",
+        "Ignition system misfire"
+      ],
+      "calibration_adjustments": [
+        {"parameter": "idle_speed_setpoint", "adjustment_type": "setpoint", "default": 800},
+        {"parameter": "fuel trim correction", "adjustment_type": "additive", "default": 0.0}
+      ]
+    },
+    {
+      "pid": "0x11",
+      "name": "Throttle Position",
+      "unit": "%",
+      "range": "[0, 100]",
+      "description": "Throttle valve position percentage",
+      "faults_related": [
+        "Throttle position sensor drift",
+        "Electronic throttle control malfunction",
+        "Accelerator pedal position sensor failure"
+      ],
+      "calibration_adjustments": [
+        {"parameter": "throttle_position_calibration", "adjustment_type": "offset", "default": 0.0},
+        {"parameter": "pedal_learning_reset", "adjustment_type": "reset", "default": false}
+      ]
+    },
+    {
+      "pid": "0x01",
+      "name": "Engine Load",
+      "unit": "%",
+      "range": "[0, 100]",
+      "description": "Calculated engine load percentage",
+      "faults_related": [
+        "Mass air flow sensor error",
+        "Fuel trim system malfunction",
+        "Compression loss in cylinders"
+      ],
+      "calibration_adjustments": [
+        {"parameter": "air_fuel_ratio_target", "adjustment_type": "target", "default": 14.7},
+        {"parameter": "fuel injector scaling", "adjustment_type": "scale", "default": 1.0}
+      ]
+    },
+    {
+      "pid": "0x0A",
+      "name": "MAF Air Flow",
+      "unit": "g/s",
+      "range": "[0, 500]",
+      "description": "Mass air flow rate",
+      "faults_related": [
+        "MAF sensor contamination",
+        "Intake air leak",
+        "Engine vacuum leaks"
+      ],
+      "calibration_adjustments": [
+        {"parameter": "maf_calibration_factor", "adjustment_type": "scale", "default": 1.0},
+        {"parameter": "intake_air_temp_compensation", "adjustment_type": "additive", "default": 0.0}
+      ]
+    }
+  ],
+  "general_calibration_parameters": {
+    "engine_base_curve": {
+      "description": "Base fuel and timing map",
+      "adjustable": true,
+      "affected_faults": ["fuel economy degradation", "performance loss"]
+    },
+    "ignition_timing_offset": {
+      "description": "Ignition timing offset from base curve",
+      "adjustable": true,
+      "affected_faults": ["knock detection false positives", "performance loss"],
+      "default_range": "[-5, +5] degrees"
+    },
+    "fuel_pressure_offset": {
+      "description": "Fuel pressure regulator offset",
+      "adjustable": true,
+      "affected_faults": ["fuel trim issues", "cold start difficulties"],
+      "default_range": "[-5, +5] psi"
+    },
+    "iat_calibration_offset": {
+      "description": "Intake air temperature sensor offset",
+      "adjustable": true,
+      "affected_faults": ["fuel economy issues", "cold driveability"],
+      "default_range": "[-10, +10] °C"
+    }
+  }
+}
