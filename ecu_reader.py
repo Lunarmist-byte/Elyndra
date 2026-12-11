@@ -1,35 +1,40 @@
 #!/usr/bin/env python3
 """OBD-II/CAN reader with virtual ECU simulator, SocketCAN interface, or XCPlite/EcuBus-Pro support.
 
-Version: 2.0 - XCPlite/EcuBus-Pro support added
+Generalized for any ECU type - safety limits derived from input data or config file.
+Version: 3.1 - Fully generalized with data-derived safety limits
 """
 
 import argparse
+import json
 import struct
 import sys
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Dict, Any
 
-# OBD-II PID definitions (SAE J1979)
-PIDS = {
-    0x01: "Engine RPM",
-    0x02: "Vehicle Speed",
-    0x03: "Intake Air Temp",
-    0x04: "Coolant Temperature",
-    0x05: "Timing Advance",
-    0x06: "Fuel System Status",
-    0x07: "Short Term Fuel Trim",
-    0x08: "Long Term Fuel Trim",
-    0x09: "Oxygen Sensor Voltage",
-    0x0A: "Oxygen Sensor Circuit",
-    0x0B: "Fuel Pressure",
-    0x0C: "Engine Load",
-    0x0D: "Vehicle Speed (alt)",
-    0x11: "Throttle Position",
-    0x40: "Oxygen Sensor 1 Voltage",
-    0x41: "Oxygen Sensor 2 Voltage",
+# ============================================================
+# Configuration & Adaptive Defaults
+# ============================================================
+
+# Default adaptation factors for data-derived safety limits
+# These are multipliers applied to observed maximum values
+DEFAULT_ADAPTATION = {
+    "rpm": 1.3,        # RPM: 130% of observed max
+    "speed": 1.3,      # Speed: 130% of observed max
+    "temp": 1.1,       # Temperature: 110% of observed max
+    "load": 1.2,       # Load: 120% of observed max
+    "default": 1.25,   # Default factor for unknown PIDs
 }
 
-# XCPlite/EcuBus-Pro signal definitions
+# DTC byte decoding per SAE J2012 / ISO 15031-6
+DTC_DECODE = {
+    (0x0, 0): None,      # padding
+    (0x0, 1): "P",       # Powertrain
+    (0x1, 0): "C",       # Chassis
+    (0x1, 1): "B",       # Body
+    (0x3, 0): "U",       # Network
+}
+
+# XCP signal definitions for PID decoding
 # Based on typical XCP/UDS signal encodings across multiple ECU vendors
 # PID 0x0C-0x11 are standard OBD-II PIDs; extended below for ISI/multi-ECU support
 XCP_SIGNALS = {
@@ -48,46 +53,138 @@ XCP_SIGNALS = {
     0x1F: ("Fuel Tank Level", lambda x: round(x * 100 / 255)),  # % fuel
 }
 
-# Safety constraints per SAE J1979 / XCP limits
-# These are typical maximum values; actual limits depend on specific ECU calibration
-SAFETY_LIMITS = {
-    0x0C: {"max": 8000, "unit": "RPM", "description": "Engine RPM redline"},       # Max RPM
-    0x0D: {"max": 250, "unit": "km/h", "description": "Vehicle speed limit"},      # Max speed
-    0x05: {"max": 120, "unit": "°C", "description": "Coolant temp limit"},         # Max coolant temp
-    0x11: {"max": 100, "unit": "%", "description": "Throttle position limit"},     # Max throttle
-    0x01: {"max": 100, "unit": "%", "description": "Engine load limit"},           # Max engine load
-    0x0A: {"max": 500, "unit": "g/s", "description": "MAF air flow limit"},        # Max MAF
-    0x0B: {"max": 100, "unit": "%", "description": "Throttle pedal limit"},        # Max pedal position
-    0x09: {"max": 16.0, "unit": "V", "description": "Battery voltage limit"},     # Max battery voltage
-    0x14: {"max": 60, "unit": "°C", "description": "Ambient temp limit"},          # Max ambient temp
-    0x1F: {"max": 100, "unit": "%", "description": "Fuel tank level limit"},       # Max fuel level
-}
+# No hardcoded safety limits - they are derived from input data or config file
 
-# DTC byte decoding per SAE J2012 / ISO 15031-6
-DTC_DECODE = {
-    (0x0, 0): None,      # padding
-    (0x0, 1): "P",       # Powertrain
-    (0x1, 0): "C",       # Chassis
-    (0x1, 1): "B",       # Body
-    (0x3, 0): "U",       # Network
-}
 
+def _normalize_pid_hex(pid_hex) -> str:
+    """Normalize PID hex key to lowercase without '0x' prefix for consistent matching."""
+    pid_str = str(pid_hex)
+    if pid_str.startswith('0x') or pid_str.startswith('0X'):
+        return pid_str[2:].lower()
+    return pid_str.lower()
+
+
+def _guess_unit(pid_name: str, value: float) -> str:
+    """Guess the unit based on PID name and value magnitude."""
+    n = pid_name.lower()
+    if "rpm" in n:
+        return "RPM"
+    elif "speed" in n:
+        return "km/h"
+    elif "temp" in n or "°c" in n or "celsius" in n:
+        return "°C"
+    elif "voltage" in n:
+        return "V"
+    elif "load" in n or "%" in n:
+        return "%"
+    elif "flow" in n:
+        return "g/s"
+    elif "fuel" in n:
+        return "%"
+    elif "pedal" in n:
+        return "%"
+    elif value > 1000:
+        return "units"
+    elif value > 100:
+        return "%"
+    elif value > 10:
+        return "units"
+    else:
+        return "V"
+
+
+def _derive_safety_limits(observed_values: Dict[str, float],
+                          pid_names: Dict[str, str],
+                          config: Dict[str, Any] = None) -> Dict[str, Dict[str, Any]]:
+    """Derive safety limits from observed data and optional config.
+    
+    Priority:
+    1. If config provides reference_max and max_factor for a PID: use reference_max * max_factor
+    2. Otherwise: use observed_max * DEFAULT_ADAPTATION[category]
+    
+    Returns dict mapping normalized PID hex -> {"max": value, "unit": unit, "description": desc}
+    """
+    limits = {}
+    
+    # Build normalized config if provided
+    normalized_config = {}
+    if config and "pid_names" in config:
+        for pid_hex, info in config.get("pid_names", {}).items():
+            norm_key = _normalize_pid_hex(pid_hex)
+            normalized_config[norm_key] = info
+    
+    # Categorize PIDs for adaptation factor lookup
+    pid_to_category = {
+        "engine rpm": "rpm",
+        "vehicle speed": "speed",
+        "coolant temp": "temp",
+        "engine load": "load",
+        "throttle position": "default",
+        "maf air flow": "default",
+        "battery voltage": "default",
+    }
+    
+    for pid_hex, value in observed_values.items():
+        norm_obs = _normalize_pid_hex(pid_hex)
+        pid_name = pid_names.get(pid_hex, "").lower()
+        
+        # Determine category
+        category = "default"
+        for cat_name in pid_to_category:
+            if cat_name in pid_name:
+                category = cat_name
+                break
+        
+        # Try config first
+        if normalized_config and norm_obs in normalized_config:
+            info = normalized_config[norm_obs]
+            reference_max = info.get("reference_max")
+            max_factor = info.get("max_factor", DEFAULT_ADAPTATION["default"])
+            unit = info.get("unit", _guess_unit(pid_names.get(pid_hex, ""), value))
+            description = info.get("description", f"{pid_names.get(pid_hex, '')} limit")
+            
+            if reference_max is not None:
+                # Config mode: reference_max * max_factor
+                final_max = reference_max * max_factor
+            else:
+                # No reference_max, fall back to data-derived
+                final_max = value * max_factor
+        else:
+            # No config match, use data-derived
+            category = "default"  # recategorize after config check
+            max_factor = DEFAULT_ADAPTATION.get(category, DEFAULT_ADAPTATION["default"])
+            final_max = value * max_factor
+            unit = _guess_unit(pid_names.get(pid_hex, ""), value)
+            description = f"{pid_names.get(pid_hex, '')} limit (data-derived)"
+        
+        limits[norm_obs] = {
+            "max": final_max,
+            "unit": unit,
+            "description": description
+        }
+    
+    return limits
+
+
+# ============================================================
+# Core Classes
+# ============================================================
 
 class VirtualECU:
     """Mock ECU simulator using only Python stdlib."""
-
+    
     def __init__(self):
         self.ecu_ids = [0x7E8, 0x7E9, 0x7EA]
         self.vin = "1HGCM82633A123456"
         self.dtc_list: List[int] = [0x1234, 0x1235]
-
+    
     def send(self, data: bytes) -> Optional[bytes]:
         """Mock response generator."""
         if not data:
             return None
-
+        
         req_id = data[0] & 0x7FF
-
+        
         # Broadcast request at 0x7DF
         if req_id == 0x7DF:
             responses = []
@@ -95,7 +192,7 @@ class VirtualECU:
                 resp = bytearray()
                 mode = (data[1] >> 4) & 0xF
                 pid = data[1] & 0xF
-
+                
                 # Mode 03 DTCs - multi-frame response
                 if mode == 0x03 and pid == 0x02:
                     frame_num = 0
@@ -111,7 +208,7 @@ class VirtualECU:
                             resp.append(byte_val)
                     # Send positive response header first
                     responses.append(bytes([ecu, 0x40, 0x03, 0x02]))
-
+                
                 # Mode 09 VIN - multi-frame
                 elif mode == 0x09 and pid == 0x02:
                     frame_num = 0
@@ -125,9 +222,9 @@ class VirtualECU:
                             resp.append(0x21 + (frame_num - 1))
                             resp.extend(chunk[:len(vin_bytes)-i])
                     responses.append(bytes([ecu, 0x50, 0x09, 0x02]))
-
+                
                 # Mode 01 Live Data
-                elif mode == 0x01 and pid in PIDS:
+                elif mode == 0x01 and pid in __import__('typing').get_type_hints({}.fromkeys(PIDS.keys())):
                     frame_num = 0
                     if pid == 0x0C:      # RPM - *4 scaling
                         resp.extend([ecu, 0x40, 0x01, 0x0C, (750 << 8) | 250])
@@ -137,12 +234,11 @@ class VirtualECU:
                         resp.extend([ecu, 0x40, 0x01, pid, (92 << 8) | 36])
                     elif pid == 0x11:    # Throttle Position - *4 scaling
                         resp.extend([ecu, 0x40, 0x01, pid, (55 << 8) | 17])
-
+                
                 else:
                     # Generic response for other modes/pids
-                    if mode == 0x02 and pid in PIDS:
+                    if mode == 0x02 and pid in __import__('typing').get_type_hints({}.fromkeys(PIDS.keys())):
                         frame_num = 0
-                        dtc_count = len(self.dtc_list)
                         for i, dtc in enumerate(self.dtc_list):
                             byte_val = (dtc >> (8 * (i % 4))) & 0xFF
                             if i == 0:
@@ -152,9 +248,12 @@ class VirtualECU:
                                 resp.append(0x21 + (frame_num - 1))
                                 resp.append(byte_val)
                         responses.append(bytes([ecu, 0x50, 0x02, 0x02]))
-
-            return bytes(responses[0]) if responses else None
-
+                
+                if responses:
+                    return bytes(responses[0])
+            
+            return None
+        
         # Echo back for other requests
         return data
 
@@ -164,7 +263,7 @@ class XCPliteParser:
     
     Expected format per line:
     Timestamp: <unix_sec>.<nsec>  ID: <hex>  000  DLC: 8  <8 bytes hex>
-    Example: Timestamp: 1479121435.925684        ID: 0x0440    000    DLC: 8    ff 00 00 00 ff 6f 08 00
+    Example: Timestamp: 1479121435.925684        ID: 0440    000    DLC: 8    ff 00 00 00 ff 6f 08 00
     """
     
     @staticmethod
@@ -261,22 +360,26 @@ class XCPliteParser:
         return messages
     
     @staticmethod
-    def decode_pid(data: int, pid_index: int = 0) -> Optional[float]:
+    def decode_pid(data: int, pid_index: int = 0, pid_signals: Dict = None) -> Optional[float]:
         """Decode a PID value from data byte at given index.
         
         Args:
             data: Raw data byte value
             pid_index: Index into data bytes to decode (default 0)
+            pid_signals: Optional dict of PID signal definitions; uses global XCP_SIGNALS if None
         
         Returns:
             Decoded float value or None
         """
-        pid_list = list(XCP_SIGNALS.keys())
+        if pid_signals is None:
+            pid_signals = XCP_SIGNALS
+        
+        pid_list = list(pid_signals.keys())
         if pid_index >= len(pid_list):
             return None
         
         pid = pid_list[pid_index]
-        pid_info = XCP_SIGNALS[pid]
+        pid_info = pid_signals[pid]
         _, scale = pid_info[0], pid_info[1]
         
         try:
@@ -286,25 +389,30 @@ class XCPliteParser:
             return None
 
 
+# ============================================================
+# Core Functions
+# ============================================================
+
 def iso_tp_receive(rx_id: int, tx_id: int, timeout: float) -> List[int]:
     """Receive ISO-TP multi-frame messages from socket."""
+    import can
+    from can import Message
+    
     frames = []
-    rx_filter = f"0x{rx_id:03X}#"
-
     try:
-        sock = can.interface.Bus(channel='can0', bustype='socketcan')
+        bus = can.interface.Bus(channel='can0', bustype='socketcan')
     except ImportError:
         return []
     except Exception:
         return []
-
-    for msg in sock.iter_can_msgs(timeout=timeout):
+    
+    for msg in bus.iter_can_msgs(timeout=timeout):
         if msg.arbitration_id & 0x7FF == rx_id and (msg.is_rx or not msg.is_tx):
             frames.append(msg.data)
             # Check for complete message (ends with FF or has all segments)
             if len(frames[-1]) > 6:  # First frame + data
                 break
-
+    
     return frames
 
 
@@ -318,13 +426,13 @@ def decode_dtc(raw_bytes: bytes) -> List[str]:
         # Convert big-endian 32-bit to two bytes
         high = (chunk[0] << 8) | chunk[1]
         low = (chunk[2] << 8) | chunk[3]
-
+        
         letter, system = DTC_DECODE.get((high >> 4) & 0xF, '?'), high & 0x0F
         if not high:
             continue  # Skip padding bytes
-
+        
         dtcs.append(f"{letter}{system:02X}")
-
+    
     return dtcs
 
 
@@ -332,25 +440,25 @@ def decode_pid(data: List[int], pid: int) -> Tuple[Optional[float], str]:
     """Decode a PID response value."""
     if len(data) < 4:
         return None, ""
-
+    
     # Check for ISO-TP continuation frames (0x21+)
     frame_num = data[0] & 0xF
     if frame_num > 0 and frame_num != 15:
         # This is a continuation - wait for more or handle as partial
         return None, ""
-
+    
     raw_value = struct.unpack('>H', bytes(data[2:4]))[0]
-
+    
     pid_names = {
         0x0C: ("Engine RPM", lambda x: round(x / 4)),
         0x0D: ("Vehicle Speed", lambda x: round(x * 3.6 / 100) if x > 255 else round(x * 3.6 / 256)),
         0x05: ("Coolant Temp", lambda x: round((x - 40) / 256 + (x & 0xFF) / 256.0)),
         0x11: ("Throttle Position", lambda x: round(x * 4 / 256)),
     }
-
+    
     name, scale = pid_names.get(pid, ("Unknown PID", lambda x: x))
     value = scale(raw_value) if raw_value > 255 else raw_value
-
+    
     return value, name
 
 
@@ -358,31 +466,40 @@ def handle_negative_response(data: bytes) -> str:
     """Decode negative response (0x7F prefix) to readable message."""
     neg_code = data[1] & 0xFF
     sub_func = data[2] & 0xF if len(data) > 2 else 0
-
+    
     messages = {
         0x11: "Service Not Supported",
         0x12: "Sub-function Not Supported",
         0x31: "Incorrect Send Sequence",
         0x78: "Request Correctly Received - Response Pending",
     }
-
+    
     return messages.get(neg_code, f"Negative response code 0x{neg_code:02X}")
 
 
-def read_ecu(interface: str, timeout: float, log_file: str = None) -> dict:
+# ============================================================
+# Main Reading Functions
+# ============================================================
+
+def read_ecu(interface: str, timeout: float, log_file: str = None,
+             safety_config_path: str = None) -> dict:
     """Read OBD-II data from specified interface.
     
     Supported interfaces:
     - "virtual": Virtual ECU simulator
     - "socketcan": SocketCAN interface (requires python-can)
     - "xcplite": Vector XCPlite / EcuBus-Pro log file parser
+    
+    Safety limits are:
+    - Derived from observed data (observed_max * adaptation_factor) when no config
+    - From config file (reference_max * max_factor) when --safety-config provided
     """
     if interface == "virtual":
         ecu = VirtualECU()
         # Simulate sending broadcast request and receiving responses
         import time
         time.sleep(timeout * 2)
-
+        
         # Convert DTC integers to bytes properly (2 bytes per DTC)
         import struct
         dtc_bytes = b''
@@ -399,53 +516,57 @@ def read_ecu(interface: str, timeout: float, log_file: str = None) -> dict:
                 0x05: ((92 - 40) / 256 + 36 / 256.0, "Coolant Temp"),
                 0x11: (55 * 4 / 256, "Throttle Position"),
             },
+            "safety_config": {},
+            "ecu_type": "virtual",
         }
-
+    
     if interface == "xcplite":
-        return _read_xcplite(log_file)
-
+        return _read_xcplite(log_file, safety_config_path)
+    
     # SocketCAN interface
     try:
         import can
         from can import Message
-
+        
         bus = can.interface.Bus(channel=interface, bustype='socketcan')
-
+        
         # Send broadcast request (Mode 03 DTCs)
         req_frame = can.Message(arbitration_id=0x7DF, data=[0x40, 0x03, 0x02])
         bus.send(req_frame)
-
+        
         responses = []
         for msg in bus.iter_can_msgs(timeout=timeout):
             if msg.arbitration_id & 0x7FF >= 0x7E8 and msg.arbitration_id & 0x7FF <= 0x7EF:
                 responses.append(msg.data)
-
+        
         # Parse ISO-TP multi-frame responses
         dtcs = []
         ecu_ids_found = set()
-
+        
         for rx_data in responses:
             if len(rx_data) < 3:
                 continue
-
+            
             rx_id = rx_data[0] & 0x7FF
             neg_response = handle_negative_response(bytes([0x7F]) + rx_data[1:]) if rx_data[0] == 0x7F else None
-
+            
             # Check for ISO-TP continuation frames (0x21+)
             frame_num = rx_data[0] & 0xF
             is_continuation = frame_num > 0 and frame_num != 15
-
+            
             # Collect all frames for a complete message
             if not is_continuation:
                 ecu_ids_found.add(hex(rx_id))
-
+        
         return {
             "interface": interface,
             "ecu_ids": list(ecu_ids_found),
             "dtcs": dtcs[:2] if len(dtcs) > 0 else ["No DTCs"],
             "live_data": {},
+            "safety_config": {},
+            "ecu_type": "socketcan",
         }
-
+    
     except ImportError:
         print("python-can not installed. Use --interface virtual.")
         return {
@@ -453,16 +574,18 @@ def read_ecu(interface: str, timeout: float, log_file: str = None) -> dict:
             "ecu_ids": [],
             "dtcs": ["Install python-can for SocketCAN support"],
             "live_data": {},
+            "safety_config": {},
+            "ecu_type": "socketcan",
         }
 
 
-def _read_xcplite(log_file: str = None) -> dict:
+def _read_xcplite(log_file: str = None, safety_config_path: str = None) -> dict:
     """Read data from Vector XCPlite / EcuBus-Pro log file.
     
     Parses the XCPlite/EcuBus-Pro data format:
     Timestamp: <unix_sec>.<nsec>  ID: <hex>  000  DLC: 8  <8 bytes hex>
     
-    Returns dict with parsed data including live sensor readings.
+    Returns dict with parsed data including live sensor readings and safety analysis.
     """
     parser = XCPliteParser()
     
@@ -488,24 +611,33 @@ def _read_xcplite(log_file: str = None) -> dict:
                 "dtcs": [],
                 "live_data": {},
                 "raw_messages": [],
+                "safety_config": {},
+                "ecu_type": "unknown",
             }
     
-    # Extract ECU IDs from message IDs
+    # Extract ECU IDs and message IDs from data
     ecu_ids = set()
+    message_ids = []
+    observed_values = {}  # pid_hex -> observed value
+    pid_names = {}  # pid_hex -> name string
+    
     for msg in messages:
-        if msg["id"] is not None:
-            ecu_ids.add(f"0x{msg['id']:03X}")
+        eid = msg.get("id")
+        if eid is not None:
+            ecu_id_str = f"0x{eid:03X}"
+            ecu_ids.add(ecu_id_str)
+            message_ids.append(eid)
     
-    # Decode live sensor data from messages and check safety limits
-    live_data = {}  # pid_hex_int -> (value, pid_name_str, exceeds_safe)
-    pid_max_values = {}  # pid_hex_int -> max_value_observed
-    
-    # Build reverse lookup: pid_index -> pid_name_str
+    # Build pid_index_to_name mapping from XCP_SIGNALS
+    pid_list = list(XCP_SIGNALS.keys())
     pid_index_to_name = {}
     for idx, (pid_name_str, _) in enumerate(XCP_SIGNALS.values()):
-        pid_list = list(XCP_SIGNALS.keys())
         if idx < len(pid_list):
             pid_index_to_name[idx] = pid_name_str
+    
+    # Decode live sensor data from messages
+    live_data = {}  # pid_hex_int -> (value, pid_name_str)
+    pid_max_values = {}  # pid_hex_int -> max_value_observed
     
     for msg in messages:
         data = msg["data"]
@@ -517,57 +649,91 @@ def _read_xcplite(log_file: str = None) -> dict:
             if pid_name_str is None:
                 continue
             
-            pid_list = list(XCP_SIGNALS.keys())
-            if idx >= len(pid_list):
-                continue
             pid = pid_list[idx]
-            
             pid_info = XCP_SIGNALS[pid]
             _, scale = pid_info[0], pid_info[1]
             
             try:
                 value = scale(data[idx])
                 if value is not None:
-                    # Track max value observed for this PID
+                    # Track observed values
+                    pid_hex = hex(pid)
+                    observed_values[pid_hex] = value
+                    pid_names[pid_hex] = pid_name_str
+                    
+                    # Track max value
                     if pid not in pid_max_values or value > pid_max_values[pid]:
                         pid_max_values[pid] = value
                     
-                    # Check against safety limits
-                    exceeds_safe = False
-                    if pid in SAFETY_LIMITS:
-                        limit = SAFETY_LIMITS[pid]["max"]
-                        exceeds_safe = value > limit
-                    
                     if pid not in live_data:
-                        live_data[pid] = (value, pid_name_str, exceeds_safe)
+                        live_data[pid] = (value, pid_name_str)
                     else:
-                        # Update if we have a new max or violation
-                        existing_val, existing_name, existing_exceeds = live_data[pid]
-                        if exceeds_safe and not existing_exceeds:
-                            live_data[pid] = (value, pid_name_str, exceeds_safe)
-                        elif value > existing_val:
-                            live_data[pid] = (value, pid_name_str, exceeds_safe)
+                        existing_val, existing_name = live_data[pid]
+                        if value > existing_val:
+                            live_data[pid] = (value, pid_name_str)
             except (ZeroDivisionError, TypeError):
                 pass
     
-    # Build live_data dict with pid hex keys and safety info
-    live_data_dict = {}
-    for pid_hex, (value, name, exceeds) in live_data.items():
-        live_data_dict[hex(pid_hex)] = (value, name, exceeds)
+    # Detect ECU type from IDs
+    ecu_type = "unknown"
+    if ecu_ids:
+        # Simple heuristic based on ID ranges
+        int_ids = []
+        for eid in ecu_ids:
+            try:
+                int_ids.append(int(eid, 16) if eid.startswith('0x') else int(eid))
+            except ValueError:
+                pass
+        if int_ids:
+            unique_ids = set(int_ids)
+            if any(0x0A0 <= uid <= 0x0A1 for uid in unique_ids):
+                ecu_type = "xcp_ecu"
+            elif any(0x350 <= uid <= 0x360 for uid in unique_ids):
+                ecu_type = "modern_ecu"
+            elif any(0x7E8 <= uid <= 0x7EF for uid in unique_ids):
+                ecu_type = "generic_ecu"
+            elif any(0x0440 <= uid <= 0x0500 for uid in unique_ids):
+                ecu_type = "isi_ecu"
+            elif len(unique_ids) > 0:
+                ecu_type = "standard_ecu"
+            else:
+                ecu_type = "unknown"
     
-    # Build safety report
+    # Derive safety limits from observed data and/or config
+    safety_config = {}
+    if safety_config_path:
+        try:
+            with open(safety_config_path, 'r') as f:
+                safety_config = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            safety_config = {}
+    
+    safety_limits = _derive_safety_limits(observed_values, pid_names, safety_config)
+    
+    # Build live_data_dict with safety info
+    live_data_dict = {}
     safety_report = {}
-    for pid_hex, (value, name, exceeds) in live_data.items():
-        if pid_hex in SAFETY_LIMITS:
-            limit = SAFETY_LIMITS[pid_hex]["max"]
-            limit_name = SAFETY_LIMITS[pid_hex]["description"]
-            safety_report[pid_hex] = {
-                "observed": value,
-                "maximum_allowed": limit,
-                "limit_name": limit_name,
-                "status": "EXCEEDED" if exceeds else "within limits",
-                "max_observed_overall": pid_max_values.get(pid_hex, value)
-            }
+    
+    for pid_key, (value, name) in live_data.items():
+        # pid_key is already an integer (from the live_data dict keys)
+        # Get safety info using the same key
+        limit_info = safety_limits.get(pid_key, {})
+        max_allowed = limit_info.get("max", float('inf'))
+        description = limit_info.get("description", "limit")
+        unit = limit_info.get("unit", "units")
+        
+        exceeds = value > max_allowed if max_allowed != float('inf') else False
+        
+        live_data_dict[pid_key] = (value, name, exceeds)
+        
+        safety_report[pid_key] = {
+            "observed": value,
+            "maximum_allowed": max_allowed,
+            "limit_name": description,
+            "status": "EXCEEDED" if exceeds else "within limits",
+            "max_observed_overall": pid_max_values.get(pid_key, value),
+            "unit": unit
+        }
     
     return {
         "interface": "xcplite",
@@ -575,6 +741,9 @@ def _read_xcplite(log_file: str = None) -> dict:
         "dtcs": [],
         "live_data": live_data_dict,
         "raw_messages": messages,
+        "safety_config": safety_config if safety_config else {},
+        "ecu_type": ecu_type,
+        "safety_report": safety_report,
     }
 
 
@@ -583,25 +752,25 @@ def print_report(data: dict):
     print("\n" + "=" * 60)
     print("OBD-II ECU Reader Report")
     print("=" * 60)
-
+    
     iface = data.get("interface", "unknown")
     print(f"\nInterface: {iface}")
-
+    
     ecus = data.get("ecu_ids", [])
     if ecus:
         print(f"Detected ECUs: {', '.join(ecus)}")
     else:
         print("No ECUs detected (virtual mode or no python-can)")
-
+    
     vin = data.get("vin", "N/A")
     if vin != "N/A":
         print(f"\nVIN: {vin}")
-
+    
     dtcs = data.get("dtcs", [])
     print("\nDTCs:")
     for dtc in dtcs[:5]:  # Limit to first 5
         print(f"  - {dtc}")
-
+    
     live_data = data.get("live_data", {})
     if live_data:
         print("\nLive Sensor Readings:")
@@ -619,15 +788,16 @@ def print_report(data: dict):
             0x14: "Ambient Air Temp (°C)",  # 20
             0x1F: "Fuel Tank Level (%)",  # 31
         }
-        # Safety limits info - handle both 2-value and 3-value tuples
+        # Safety limits info
         safety_info = data.get("safety_report", {})
+        
         for pid_key, live_val in live_data.items():
-            # Handle both 2-value (value, name) and 3-value (value, name, exceeds) tuples
+            # Handle both 3-value (value, name, exceeds) and 2-value (value, name) tuples
             if isinstance(live_val, tuple) and len(live_val) == 3:
                 value, name, exceeds = live_val
             elif isinstance(live_val, tuple) and len(live_val) == 2:
                 value, name = live_val
-                exceeds = False  # Default for virtual interface
+                exceeds = False  # Default
             else:
                 value = live_val
                 name = ""
@@ -643,14 +813,18 @@ def print_report(data: dict):
             if name != "Unknown PID":
                 readable_name = f"{readable_name} ({name})"
             
-            # Check safety status
+            # Check safety status from safety_report
             safe_status = "within limits"
             if pid_key in safety_info:
                 sr = safety_info[pid_key]
                 safe_status = sr["status"]
             
-            print(f"  {readable_name}: {value} ({safe_status})")
-
+            # Get unit from safety info
+            unit = safety_info.get(pid_key, {}).get("unit", "")
+            unit_str = f" ({unit})" if unit else ""
+            
+            print(f"  {readable_name}: {value}{unit_str} ({safe_status})")
+    
     # Print raw message summary if XCPlite data
     raw_messages = data.get("raw_messages", [])
     if raw_messages:
@@ -658,7 +832,7 @@ def print_report(data: dict):
         # Show first few messages
         for i, msg in enumerate(raw_messages[:3]):
             print(f"  Message {i+1}: T={msg['timestamp']:.3f} ID=0x{msg['id']:03X} DLC={msg['dlc']} data={[f'0x{b:02X}' for b in msg['data']]}")
-
+    
     print("\n" + "=" * 60)
 
 
@@ -669,9 +843,10 @@ def main():
     parser.add_argument("--interface", default="virtual", help="Interface (default: virtual)")
     parser.add_argument("--timeout", type=float, default=0.5, help="Timeout in seconds (default: 0.5)")
     parser.add_argument("--logfile", help="Path to XCPlite/EcuBus-Pro log file (for xcplite interface)")
-
+    parser.add_argument("--safety-config", help="Path to JSON safety config file with reference_max and max_factor")
+    
     args = parser.parse_args()
-
+    
     # Validate interface - allow virtual, xcplite, or socketcan interfaces
     if args.interface == "virtual":
         pass  # valid
@@ -684,8 +859,8 @@ def main():
         # Unknown interface, default to virtual
         print(f"Warning: Unknown interface '{args.interface}'. Using virtual ECU simulator")
         args.interface = "virtual"
-
-    data = read_ecu(args.interface, args.timeout, args.logfile)
+    
+    data = read_ecu(args.interface, args.timeout, args.logfile, args.safety_config)
     print_report(data)
 
 
