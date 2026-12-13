@@ -1,13 +1,10 @@
-
 # Keep CAN datasets local
-data/*
-
-# Preserve data folder
-!data/.gitkeep
+/data/*
+!/data/.gitkeep
 
 # Keep generated logs local
-logs/*
-!logs/.gitkeep
+/logs/*
+!/logs/.gitkeep
 
 # Python cache
 __pycache__/
