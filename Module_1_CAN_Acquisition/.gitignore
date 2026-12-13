@@ -1,0 +1,18 @@
+
+# Keep CAN datasets local
+data/*
+
+# Preserve data folder
+!data/.gitkeep
+
+# Keep generated logs local
+logs/*
+!logs/.gitkeep
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+.venv/
+venv/
