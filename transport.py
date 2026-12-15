@@ -17,6 +17,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 import struct
+from threading import Thread
+import time
 
 
 class TransportError(Exception):
@@ -35,6 +37,37 @@ def crc16_ccitt(data: bytes, init: int = 0xFFFF) -> int:
                 crc <<= 1
             crc &= 0xFFFF
     return crc
+
+
+def _run_with_timeout(func, args=(), kwargs=None, timeout: float = 5.0):
+    """Run ``func(*args, **kwargs)`` in a thread with a hard timeout.
+
+    Returns the result on success, or raises ``TimeoutError`` if the
+    operation does not complete within ``timeout`` seconds. This prevents
+    blocking socket calls from hanging the demo indefinitely when an ECU
+    does not respond.
+    """
+    kwargs = kwargs or {}
+    result_holder: list[Any] = []
+    exc_holder: list[BaseException] = []
+
+    def _target() -> None:
+        try:
+            result_holder.append(func(*args, **kwargs))
+        except BaseException as exc:  # noqa: BLE001
+            exc_holder.append(exc)
+
+    thread = Thread(target=_target, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    if thread.is_alive():
+        raise TimeoutError(
+            f"Operation {func.__name__} did not complete within {timeout}s "
+            "(ECU may not be responding)."
+        )
+    if exc_holder:
+        raise exc_holder[0]
+    return result_holder[0] if result_holder else None
 
 
 class Transport(ABC):
@@ -120,7 +153,7 @@ class VirtualTransport(Transport):
     def disconnect(self) -> None:
         self._connected = False
 
-    def read_raw(self, address: int, size: int) -> bytes | None:
+    def read_raw(self, address: int, size: int, timeout: float = 5.0) -> bytes | None:
         if not self._connected:
             return None
         try:
@@ -128,7 +161,7 @@ class VirtualTransport(Transport):
         except Exception:
             return None
 
-    def write_raw(self, address: int, data: bytes) -> bool:
+    def write_raw(self, address: int, data: bytes, timeout: float = 5.0) -> bool:
         if not self._connected or not self._supports_calibration:
             return False
         try:
@@ -175,9 +208,14 @@ class PyxcpTransport(Transport):
                 transport = Can(config={})
             elif self.interface == "eth":
                 from pyxcp import Eth  # type: ignore
+                from pyxcp.config import Eth as EthConfig  # type: ignore
 
+                eth_cfg = EthConfig()
                 host, port = self.channel.split(":")
-                transport = Eth(host=host, port=int(port))
+                eth_cfg.host = host
+                eth_cfg.port = int(port)
+                eth_cfg.protocol = "UDP"
+                transport = Eth(config=eth_cfg)
             else:
                 self.info["error"] = f"unsupported interface {self.interface}"
                 return False
@@ -219,7 +257,7 @@ class PyxcpTransport(Transport):
         self._connected = False
         self._master = None
 
-    def read_raw(self, address: int, size: int) -> bytes | None:
+    def read_raw(self, address: int, size: int, timeout: float = 5.0) -> bytes | None:
         if not self._connected or self._master is None:
             return None
         upload = getattr(self._master, "shortUpload", None) or getattr(
@@ -230,11 +268,13 @@ class PyxcpTransport(Transport):
             set_mta = getattr(self._master, "setMta", None)
             if set_mta is not None:
                 set_mta(address)
-            return upload(address, size)
+            return _run_with_timeout(
+                upload, args=(address, size), timeout=timeout
+            )
         except Exception:
             return None
 
-    def write_raw(self, address: int, data: bytes) -> bool:
+    def write_raw(self, address: int, data: bytes, timeout: float = 5.0) -> bool:
         if not self._connected or self._master is None:
             return False
         download = getattr(self._master, "shortDownload", None) or getattr(
@@ -245,7 +285,9 @@ class PyxcpTransport(Transport):
             set_mta = getattr(self._master, "setMta", None)
             if set_mta is not None:
                 set_mta(address)
-            download(address, data)
+            _run_with_timeout(
+                download, args=(address, data), timeout=timeout
+            )
             return True
         except Exception:
             return False
@@ -297,10 +339,10 @@ class SocketCanTransport(Transport):
         self._connected = False
         self._bus = None
 
-    def read_raw(self, address: int, size: int) -> bytes | None:
+    def read_raw(self, address: int, size: int, timeout: float = 5.0) -> bytes | None:
         # Read-only discovery: no targeted memory read on raw CAN.
         return None
 
-    def write_raw(self, address: int, data: bytes) -> bool:
+    def write_raw(self, address: int, data: bytes, timeout: float = 5.0) -> bool:
         # Never write on a raw SocketCAN transport (unsafe, unspecified).
         return False

@@ -18,7 +18,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from struct import Struct, error as StructError
+from threading import Thread
 from typing import Any
+import time
 
 from calibration import Package, Change
 from constants import (
@@ -107,6 +109,37 @@ def _decode(datatype: str, raw: bytes) -> float | None:
         return None
 
 
+def _run_with_timeout(func, args=(), kwargs=None, timeout: float = 5.0):
+    """Run ``func(*args, **kwargs)`` in a thread with a hard timeout.
+
+    Returns the result on success, or raises ``TimeoutError`` if the
+    operation does not complete within ``timeout`` seconds. This prevents
+    pyxcp's blocking socket calls (connect / upload / download) from hanging
+    the demo indefinitely when an XCP ECU does not respond.
+    """
+    kwargs = kwargs or {}
+    result_holder: list[Any] = []
+    exc_holder: list[BaseException] = []
+
+    def _target() -> None:
+        try:
+            result_holder.append(func(*args, **kwargs))
+        except BaseException as exc:  # noqa: BLE001
+            exc_holder.append(exc)
+
+    thread = Thread(target=_target, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    if thread.is_alive():
+        raise TimeoutError(
+            f"Operation {func.__name__} did not complete within {timeout}s "
+            "(ECU may not be responding)."
+        )
+    if exc_holder:
+        raise exc_holder[0]
+    return result_holder[0] if result_holder else None
+
+
 class XcpClient:
     """ASAM XCP master client over any Transport."""
 
@@ -127,9 +160,22 @@ class XcpClient:
 
     # -- connection / identification --------------------------------------
 
-    def connect(self) -> ConnectionInfo:
-        ok = self.transport.connect()
-        self.info.connected = ok
+    def connect(self, timeout: float = 5.0) -> ConnectionInfo:
+        """Connect to the ECU transport with a hard timeout."""
+        try:
+            ok = _run_with_timeout(
+                self.transport.connect, timeout=timeout
+            )
+        except TimeoutError as exc:
+            self.info.connected = False
+            self.info.error = str(exc)
+            return self.info
+        except Exception as exc:  # noqa: BLE001
+            self.info.connected = False
+            self.info.error = str(exc)
+            return self.info
+
+        self.info.connected = bool(ok)
         self.info.interface = getattr(self.transport, "interface", "")
         self.info.channel = getattr(self.transport, "channel", "")
         self.info.server_id = self.transport.server_id()
@@ -138,7 +184,7 @@ class XcpClient:
         self.info.error = self.transport.info.get("error")
         self._session_id = (
             f"xcp-{self.info.channel}"
-            if ok else None
+            if self.info.connected else None
         )
         return self.info
 
@@ -284,7 +330,7 @@ class XcpClient:
 
     # -- upload / download (read / guarded write) ------------------------
 
-    def read(self, name: str) -> float | None:
+    def read(self, name: str, timeout: float = 5.0) -> float | None:
         """Read a calibration characteristic. None on any failure (safe fallback)."""
         char = self._chars.get(name)
         if char is None:
@@ -292,12 +338,13 @@ class XcpClient:
         st = _struct_for(char.datatype)
         if st is None:
             return None
-        raw = self.transport.read_raw(char.address, st.size)
+        raw = self.transport.read_raw(char.address, st.size, timeout=timeout)
         if raw is None:
             return None
         return _decode(char.datatype, raw)
 
-    def write(self, name: str, value: Any, authorized: bool = False) -> bool:
+    def write(self, name: str, value: Any, authorized: bool = False,
+              timeout: float = 5.0) -> bool:
         """Hot-calibration write.
 
         Requires ALL of: connected + supports_calibration + authorized +
@@ -331,10 +378,10 @@ class XcpClient:
             return False
 
         # Write then verify by readback.
-        ok = self.transport.write_raw(char.address, payload)
+        ok = self.transport.write_raw(char.address, payload, timeout=timeout)
         if not ok:
             return False
-        readback = self.read(name)
+        readback = self.read(name, timeout=timeout)
         if readback is None or abs(readback - num) > 1e-6:
             # Verification failed: do not silently leave a partial write.
             return False

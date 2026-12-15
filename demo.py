@@ -139,7 +139,7 @@ def run_live_xcp_flow(host: str, port: int, authorize: bool) -> None:
     print(f"\n=== Live XCP flow: {host}:{port} (authorize={authorize}) ===")
     try:
         client = connect_virtual_xcp_ecu(host=host, port=port)
-    except RuntimeError as exc:
+    except (RuntimeError, TimeoutError) as exc:
         print(f"XCP connect failed (safe fallback): {exc}")
         print("Tip: build and start XCPlite hello_xcp first "
               "(see MEMBER3_RUN.md).")
@@ -154,13 +154,22 @@ def run_live_xcp_flow(host: str, port: int, authorize: bool) -> None:
     chars = client.characteristics()
     print(f"discovered characteristics: {list(chars.keys())}")
 
-    # Read a characteristic (always allowed, read-only).
-    if "params.counter_max" in chars:
-        val = client.read("params.counter_max")
-        print(f"read params.counter_max = {val}")
+    # Read ALL discovered characteristics — show actual ECU values.
+    print("\n--- Live ECU calibration values (read-only) ---")
+    for name in sorted(chars.keys()):
+        try:
+            val = client.read(name)
+            ch = chars[name]
+            print(f"  {name}: {val} [{ch.datatype}] "
+                  f"bounds=[{ch.min}, {ch.max}] unit={ch.unit}")
+        except TimeoutError as exc:
+            ch = chars[name]
+            print(f"  {name}: READ TIMEOUT ({exc}) "
+                  f"[{ch.datatype}] bounds=[{ch.min}, {ch.max}]")
 
     # Guarded write — ONLY if authorized AND ECU supports calibration.
     if authorize and info.supports_calibration and "params.counter_max" in chars:
+        print("\n--- Hot calibration write (guarded) ---")
         print("Authorization granted and ECU supports calibration — "
               "attempting write-verify on params.counter_max ...")
         try:
@@ -168,14 +177,35 @@ def run_live_xcp_flow(host: str, port: int, authorize: bool) -> None:
             print(f"write params.counter_max=2000 -> {'OK' if ok else 'FAILED'}")
             if ok:
                 rb = client.read("params.counter_max")
-                print(f"readback params.counter_max = {rb}")
-        except Exception as exc:
-            print(f"Write blocked by safety gate: {exc}")
+                print(f"readback params.counter_max = {rb} "
+                      f"(match={abs(rb - 2000) < 1e-6 if rb is not None else False})")
+        except (RuntimeError, TimeoutError) as exc:
+            print(f"Write blocked by safety gate or timed out: {exc}")
     else:
-        print("Write path: not attempted "
-              f"(authorize={authorize}, supports_calibration={info.supports_calibration}).")
+        print(f"\n--- Hot calibration write: not attempted ---")
+        print(f"  authorize={authorize}")
+        print(f"  supports_calibration={info.supports_calibration}")
+        print("  Write path requires: connected + ECU calibration support "
+              "+ --authorize + A2L bounds check + readback verify.")
 
-    client.disconnect()
+    # Optional: DAQ measurement snapshot
+    print("\n--- DAQ measurement snapshot ---")
+    try:
+        if client.start_daq(0):
+            import time as _time
+            _time.sleep(0.3)
+            daq_vals = client.read_daq(0)
+            print(f"  DAQ values: {daq_vals}")
+            client.stop_daq(0)
+        else:
+            print("  DAQ start not supported by this transport/ECU.")
+    except Exception as exc:
+        print(f"  DAQ read skipped: {exc}")
+
+    try:
+        client.disconnect()
+    except Exception as exc:
+        print(f"Disconnect warning (safe fallback): {exc}")
 
 
 def run_can_observe_flow(channel: str) -> None:
