@@ -1,7 +1,8 @@
 
 import csv
+import math
 from pathlib import Path
-from typing import Iterator
+from typing import Iterator, Optional
 
 from can_frame import CanFrame
 from can_reader import CANReader
@@ -9,10 +10,15 @@ from can_reader import CANReader
 
 class CSVReader(CANReader):
     """
-    Reads CAN frames from CSV files.
+    General-purpose CSV reader for CAN datasets.
 
-    Column names can be configured to support
-    different CSV dataset formats.
+    Supports:
+    - Combined hexadecimal payload columns
+    - Separate byte columns (Byte0, Byte1, ...)
+    - Decimal and hexadecimal CAN IDs
+    - Configurable timestamp units
+    - Optional DLC, extended-ID and label columns
+    - Parsing quality statistics
     """
 
     def __init__(
@@ -20,10 +26,13 @@ class CSVReader(CANReader):
         file_path: str,
         timestamp_column: str = "timestamp",
         can_id_column: str = "can_id",
-        data_column: str = "data",
-        dlc_column: str = "dlc",
+        data_column: Optional[str] = "data",
+        dlc_column: Optional[str] = "dlc",
         delimiter: str = ",",
         timestamp_unit: str = "seconds",
+        extended_id_column: Optional[str] = None,
+        label_column: Optional[str] = None,
+        byte_columns: Optional[list] = None,
     ):
         self.file_path = Path(file_path)
         self.timestamp_column = timestamp_column
@@ -32,17 +41,32 @@ class CSVReader(CANReader):
         self.dlc_column = dlc_column
         self.delimiter = delimiter
         self.timestamp_unit = timestamp_unit
+        self.extended_id_column = extended_id_column
+        self.label_column = label_column
+        self.byte_columns = byte_columns
 
         if not self.file_path.is_file():
             raise FileNotFoundError(
                 f"CSV dataset not found: {self.file_path}"
             )
 
-        if timestamp_unit not in {"seconds", "milliseconds", "microseconds"}:
+        if timestamp_unit not in {
+            "seconds", "milliseconds", "microseconds"
+        }:
             raise ValueError("Unsupported timestamp unit")
 
+        if not data_column and not byte_columns:
+            raise ValueError(
+                "Specify a payload column or byte columns"
+            )
+
+        self.total_rows = 0
+        self.parsed_rows = 0
+        self.skipped_rows = 0
+        self.skip_reasons = {}
+
     @staticmethod
-    def parse_can_id(value: str) -> tuple[int, bool]:
+    def parse_can_id(value: str):
         value = value.strip()
 
         if value.lower().startswith("0x"):
@@ -50,9 +74,19 @@ class CSVReader(CANReader):
         else:
             can_id = int(value, 10)
 
-        is_extended = can_id > 0x7FF
+        return can_id
 
-        return can_id, is_extended
+    @staticmethod
+    def parse_boolean(value: str) -> bool:
+        value = str(value).strip().lower()
+
+        if value in {"true", "1", "yes", "extended"}:
+            return True
+
+        if value in {"false", "0", "no", "standard"}:
+            return False
+
+        raise ValueError("Invalid extended-ID flag")
 
     @staticmethod
     def parse_payload(value: str) -> bytes:
@@ -61,14 +95,41 @@ class CSVReader(CANReader):
         if not value:
             return b""
 
-        # Supports: "05 28 84 66"
-        # Also supports: "05,28,84,66" only if another delimiter
-        # is configured for the CSV file itself.
         parts = value.replace(",", " ").split()
 
         return bytes(int(part, 16) for part in parts)
 
+    def _parse_byte_columns(self, row):
+        values = []
+
+        for column in self.byte_columns:
+            value = row[column].strip()
+
+            if not value:
+                break
+
+            if value.lower().startswith("0x"):
+                values.append(int(value, 16))
+            else:
+                values.append(int(value, 16))
+
+        return bytes(values)
+
+    def get_quality_report(self):
+        return {
+            "file": self.file_path.name,
+            "total_rows": self.total_rows,
+            "parsed_rows": self.parsed_rows,
+            "skipped_rows": self.skipped_rows,
+            "skip_reasons": dict(self.skip_reasons),
+        }
+
     def read_frames(self) -> Iterator[CanFrame]:
+
+        self.total_rows = 0
+        self.parsed_rows = 0
+        self.skipped_rows = 0
+        self.skip_reasons = {}
 
         with self.file_path.open(
             "r", newline="", encoding="utf-8-sig"
@@ -78,40 +139,74 @@ class CSVReader(CANReader):
                 file, delimiter=self.delimiter
             )
 
+            if reader.fieldnames is None:
+                raise ValueError("CSV file has no header")
+
             required = {
                 self.timestamp_column,
                 self.can_id_column,
-                self.data_column,
             }
 
-            if reader.fieldnames is None or not required.issubset(
-                set(reader.fieldnames)
-            ):
+            if self.data_column:
+                required.add(self.data_column)
+
+            if self.byte_columns:
+                required.update(self.byte_columns)
+
+            if self.dlc_column:
+                if self.dlc_column in reader.fieldnames:
+                    pass
+
+            if self.extended_id_column:
+                required.add(self.extended_id_column)
+
+            if self.label_column:
+                required.add(self.label_column)
+
+            missing = required - set(reader.fieldnames)
+
+            if missing:
                 raise ValueError(
-                    f"CSV must contain columns: {sorted(required)}"
+                    f"Missing CSV columns: {sorted(missing)}"
                 )
 
             for row in reader:
+                self.total_rows += 1
+
                 try:
                     timestamp = float(
                         row[self.timestamp_column]
                     )
 
+                    if not math.isfinite(timestamp) or timestamp < 0:
+                        raise ValueError("Invalid timestamp")
+
                     if self.timestamp_unit == "milliseconds":
-                        timestamp /= 1_000
+                        timestamp /= 1000
 
                     elif self.timestamp_unit == "microseconds":
-                        timestamp /= 1_000_000
+                        timestamp /= 1000000
 
-                    can_id, is_extended = self.parse_can_id(
+                    can_id = self.parse_can_id(
                         row[self.can_id_column]
                     )
 
-                    data = self.parse_payload(
-                        row[self.data_column]
-                    )
+                    if self.byte_columns:
+                        data = self._parse_byte_columns(row)
+                    else:
+                        data = self.parse_payload(
+                            row[self.data_column]
+                        )
 
-                    dlc_value = row.get(self.dlc_column)
+                    if len(data) > 8:
+                        raise ValueError(
+                            "Classic CAN payload exceeds 8 bytes"
+                        )
+
+                    dlc_value = (
+                        row.get(self.dlc_column)
+                        if self.dlc_column else None
+                    )
 
                     dlc = (
                         int(dlc_value)
@@ -119,14 +214,42 @@ class CSVReader(CANReader):
                         else len(data)
                     )
 
-                    yield CanFrame(
+                    if dlc != len(data):
+                        raise ValueError("DLC mismatch")
+
+                    if self.extended_id_column:
+                        is_extended = self.parse_boolean(
+                            row[self.extended_id_column]
+                        )
+                    else:
+                        is_extended = can_id > 0x7FF
+
+                    label = "unknown"
+
+                    if self.label_column:
+                        label = (
+                            row[self.label_column].strip()
+                            or "unknown"
+                        )
+
+                    frame = CanFrame(
                         timestamp=timestamp,
                         arbitration_id=can_id,
                         data=data,
                         is_extended_id=is_extended,
                         dlc=dlc,
                         source=f"CSV:{self.file_path.name}",
+                        label=label,
                     )
 
-                except (ValueError, TypeError, KeyError):
-                    continue
+                    self.parsed_rows += 1
+                    yield frame
+
+                except (ValueError, TypeError, KeyError) as error:
+                    self.skipped_rows += 1
+
+                    reason = str(error) or type(error).__name__
+
+                    self.skip_reasons[reason] = (
+                        self.skip_reasons.get(reason, 0) + 1
+                    )

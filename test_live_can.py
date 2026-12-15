@@ -43,12 +43,13 @@ def generate_traffic():
 
 def main():
 
-    print("ELYNDRA - LIVE CAN LOGGING TEST")
+    print("ELYNDRA - LIVE CAN BUFFERED LOGGING TEST")
     print("=" * 55)
 
     reader = LiveCANReader(
         interface="virtual",
         channel=CHANNEL,
+        buffer_size=10000,
     )
 
     reader.connect()
@@ -93,9 +94,22 @@ def main():
 
     print("\nPIPELINE RESULTS")
     print("-" * 55)
-    print("Received frames:", received)
+    print("Expected frames:", TOTAL_FRAMES)
+    print("Frames processed:", received)
     print("Processing time:", round(elapsed, 3), "seconds")
     print("Log file:", LOG_PATH)
+
+    # Buffer statistics
+
+    buffer_stats = reader.get_statistics()
+
+    print("\nBUFFER STATISTICS")
+    print("-" * 55)
+    print("Frames received by reader:", buffer_stats["received_frames"])
+    print("Frames dropped:", buffer_stats["dropped_frames"])
+    print("Conversion errors:", buffer_stats["conversion_errors"])
+    print("Frames remaining in buffer:", buffer_stats["buffer_size"])
+    print("Buffer capacity:", buffer_stats["buffer_capacity"])
 
     # Verify saved CSV file
 
@@ -120,10 +134,13 @@ def main():
         received == TOTAL_FRAMES
         and saved_count == TOTAL_FRAMES
         and len(saved_ids) == len(CAN_IDS)
+        and buffer_stats["dropped_frames"] == 0
+        and buffer_stats["conversion_errors"] == 0
     ):
-        print("\nLIVE CAN LOGGING TEST PASSED!")
+        print("\nBUFFERED LIVE CAN TEST PASSED!")
+
     else:
-        print("\nLIVE CAN LOGGING TEST FAILED!")
+        print("\nBUFFERED LIVE CAN TEST FAILED!")
 
 
 if __name__ == "__main__":

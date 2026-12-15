@@ -1,5 +1,7 @@
 
 from typing import Iterator, Optional
+from queue import Queue, Empty, Full
+from threading import Thread, Event
 
 import can
 
@@ -9,10 +11,11 @@ from can_reader import CANReader
 
 class LiveCANReader(CANReader):
     """
-    Reads CAN frames from a live CAN interface.
+    Buffered live CAN reader.
 
-    Supports interfaces provided by python-can,
-    such as virtual CAN and SocketCAN.
+    A background thread receives CAN frames and places them
+    into a bounded queue. The processing pipeline consumes
+    frames independently.
     """
 
     def __init__(
@@ -20,13 +23,28 @@ class LiveCANReader(CANReader):
         interface: str = "socketcan",
         channel: str = "can0",
         bitrate: Optional[int] = None,
+        buffer_size: int = 10000,
     ):
+
+        if buffer_size <= 0:
+            raise ValueError("Buffer size must be positive")
+
         self.interface = interface
         self.channel = channel
         self.bitrate = bitrate
+
         self.bus = None
+        self.buffer = Queue(maxsize=buffer_size)
+
+        self.stop_event = Event()
+        self.receiver_thread = None
+
+        self.received_count = 0
+        self.dropped_count = 0
+        self.conversion_error_count = 0
 
     def connect(self):
+
         if self.bus is not None:
             return
 
@@ -40,24 +58,31 @@ class LiveCANReader(CANReader):
 
         self.bus = can.Bus(**config)
 
+        self.stop_event.clear()
+
+        self.receiver_thread = Thread(
+            target=self._receive_loop,
+            daemon=True,
+        )
+
+        self.receiver_thread.start()
+
         print(
             f"Connected to CAN interface: "
             f"{self.interface} / {self.channel}"
         )
 
-    def read_frames(self) -> Iterator[CanFrame]:
+    def _receive_loop(self):
 
-        if self.bus is None:
-            self.connect()
+        while not self.stop_event.is_set():
 
-        try:
-            while True:
-                message = self.bus.recv(timeout=1.0)
+            try:
+                message = self.bus.recv(timeout=0.2)
 
                 if message is None:
                     continue
 
-                yield CanFrame(
+                frame = CanFrame(
                     timestamp=message.timestamp,
                     arbitration_id=message.arbitration_id,
                     data=bytes(message.data),
@@ -66,10 +91,65 @@ class LiveCANReader(CANReader):
                     source=f"LIVE:{self.channel}",
                 )
 
+                self.received_count += 1
+
+                try:
+                    self.buffer.put_nowait(frame)
+
+                except Full:
+                    self.dropped_count += 1
+
+            except Exception as error:
+
+                if not self.stop_event.is_set():
+                    print("CAN reception error:", error)
+                    self.conversion_error_count += 1
+
+                    self.stop_event.set()
+
+    def read_frames(self) -> Iterator[CanFrame]:
+
+        if self.bus is None:
+            self.connect()
+
+        try:
+
+            while (
+                not self.stop_event.is_set()
+                or not self.buffer.empty()
+            ):
+
+                try:
+                    frame = self.buffer.get(timeout=0.2)
+                    yield frame
+
+                except Empty:
+                    continue
+
         except KeyboardInterrupt:
             print("\nLive CAN reading stopped.")
 
+        finally:
+            self.close()
+
+    def get_statistics(self):
+
+        return {
+            "received_frames": self.received_count,
+            "dropped_frames": self.dropped_count,
+            "conversion_errors": self.conversion_error_count,
+            "buffer_size": self.buffer.qsize(),
+            "buffer_capacity": self.buffer.maxsize,
+        }
+
     def close(self):
+
+        self.stop_event.set()
+
+        if self.receiver_thread is not None:
+            self.receiver_thread.join(timeout=2.0)
+            self.receiver_thread = None
+
         if self.bus is not None:
             self.bus.shutdown()
             self.bus = None
