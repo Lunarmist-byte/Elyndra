@@ -1,21 +1,40 @@
 """Member 3 transport layer — protocol-agnostic ECU bus abstraction.
 
-Defines a minimal transport interface so Member 3 works over any bus/protocol
-(XCP-on-CAN, XCP-on-Ethernet, SocketCAN, UDS, virtual/mock) without hard
-dependencies on any single library. Every concrete transport degrades
-gracefully: connect failures and I/O errors return safe defaults rather than
-crashing. Writes are never assumed safe — authorization and ECU support are
-checked at a higher layer.
+SAFETY NOTICE (live automobiles):
+  This module abstracts bus access only. It does NOT authorize any live ECU
+  write. Every transport degrades gracefully (connect/I/O failures return
+  safe defaults) and never assumes a write succeeded without readback
+  verification at the client layer.
+
+Concrete transports:
+  VirtualTransport — in-memory ECU simulation (offline, always available)
+  PyxcpTransport   — XCP over CAN / Ethernet via pyxcp (when installed)
+  SocketCanTransport — raw SocketCAN read-only discovery (Linux; no writes)
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from typing import Any
+import struct
 
 
 class TransportError(Exception):
-    """Raised only for unrecoverable transport misuse (e.g. write while closed)."""
+    """Unrecoverable transport misuse (e.g. write while closed)."""
+
+
+def crc16_ccitt(data: bytes, init: int = 0xFFFF) -> int:
+    """CRC-16/CCITT-FALSE used by XCP checksum and some UDS services."""
+    crc = init
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            if crc & 0x8000:
+                crc = (crc << 1) ^ 0x1021
+            else:
+                crc <<= 1
+            crc &= 0xFFFF
+    return crc
 
 
 class Transport(ABC):
@@ -27,10 +46,8 @@ class Transport(ABC):
         self.info: dict[str, Any] = {}
 
     # -- lifecycle ---------------------------------------------------------
-
     @abstractmethod
     def connect(self) -> bool:
-        """Open the bus. Returns True on success, False on safe failure."""
         ...
 
     @abstractmethod
@@ -40,22 +57,17 @@ class Transport(ABC):
     def is_connected(self) -> bool:
         return self._connected
 
-    # -- I/O ---------------------------------------------------------------
-
+    # -- raw I/O -----------------------------------------------------------
     @abstractmethod
     def read_raw(self, address: int, size: int) -> bytes | None:
-        """Read `size` bytes at `address`. None on any failure (safe fallback)."""
         ...
 
     @abstractmethod
     def write_raw(self, address: int, data: bytes) -> bool:
-        """Write bytes at `address`. False on any failure (safe fallback)."""
         ...
 
     # -- capabilities ------------------------------------------------------
-
     def supports_calibration(self) -> bool:
-        """Whether this ECU explicitly supports calibration writes."""
         return bool(self.info.get("supports_calibration", False))
 
     def server_id(self) -> dict[str, Any]:
@@ -63,8 +75,6 @@ class Transport(ABC):
 
     def comm_mode(self) -> dict[str, Any]:
         return dict(self.info.get("comm_mode", {}))
-
-    # -- context manager ---------------------------------------------------
 
     def __enter__(self) -> "Transport":
         self.connect()
@@ -75,28 +85,32 @@ class Transport(ABC):
 
 
 # ========================================================================
-# Concrete: Virtual / mock transport (offline-safe, always available)
+# Virtual / mock transport — offline-safe default
 # ========================================================================
 
 class VirtualTransport(Transport):
-    """In-memory ECU simulation. Requires no hardware or libraries.
+    """In-memory ECU simulation. No hardware or libraries required.
 
-    Safe default when no real bus is available. Supports read/write of a
-    configurable address map. Calibration support is opt-in via
-    supports_calibration=True.
+    Calibration support is opt-in (supports_calibration=True). All reads /
+    writes target a configurable address map. Useful for offline validation,
+    CI, and bench simulation before touching a live ECU.
     """
 
-    def __init__(self, channel: str = "virtual",
-                 memory: dict[int, bytes] | None = None,
-                 supports_calibration: bool = False,
-                 server_id: dict[str, Any] | None = None):
+    def __init__(
+        self,
+        channel: str = "virtual",
+        memory: dict[int, bytes] | None = None,
+        supports_calibration: bool = False,
+        server_id: dict[str, Any] | None = None,
+        comm_mode: dict[str, Any] | None = None,
+    ):
         super().__init__(channel=channel)
         self._memory: dict[int, bytes] = dict(memory or {})
         self._supports_calibration = supports_calibration
         self.info = {
             "supports_calibration": supports_calibration,
             "server_id": server_id or {},
-            "comm_mode": {},
+            "comm_mode": comm_mode or {},
         }
 
     def connect(self) -> bool:
@@ -125,13 +139,13 @@ class VirtualTransport(Transport):
 
 
 # ========================================================================
-# Concrete: pyxcp transport (XCP over CAN / Ethernet)
+# pyxcp transport — XCP over CAN / Ethernet
 # ========================================================================
 
 class PyxcpTransport(Transport):
-    """XCP client transport backed by pyxcp (Master over Can/Eth).
+    """XCP client transport backed by pyxcp (Master over Can / Eth).
 
-    Degrades gracefully if pyxcp is not installed or the bus cannot be opened.
+    Degrades gracefully if pyxcp is missing or the bus cannot be opened.
     """
 
     def __init__(self, channel: str = "", interface: str = "can", **kwargs: Any):
@@ -154,9 +168,14 @@ class PyxcpTransport(Transport):
         try:
             if self.interface == "can":
                 from pyxcp import Can  # type: ignore
-                transport = Can(channel=self.channel)
+
+                # pyxcp Can(config, policy=None, transport_layer_interface=...)
+                # Build a minimal config dict; concrete ECU settings (baud,
+                # CAN IDs) must come from the target's A2L / documentation.
+                transport = Can(config={})
             elif self.interface == "eth":
                 from pyxcp import Eth  # type: ignore
+
                 host, port = self.channel.split(":")
                 transport = Eth(host=host, port=int(port))
             else:
@@ -178,8 +197,9 @@ class PyxcpTransport(Transport):
                 self.info["comm_mode"] = dict(cmi) if cmi else {}
             except Exception:
                 pass
-            # Hot calibration is never assumed. Default False; caller may set
-            # .info["supports_calibration"] = True only after explicit evidence.
+            # Hot calibration is never assumed. Default False. The caller or a
+            # higher safety layer sets supports_calibration=True only after
+            # explicit ECU evidence (A2L + GET_COMM_MODE_INFO).
             self.info["supports_calibration"] = bool(
                 self.info.get("supports_calibration", False)
             )
@@ -232,7 +252,7 @@ class PyxcpTransport(Transport):
 
 
 # ========================================================================
-# Concrete: SocketCAN raw transport (read-only discovery on Linux CAN)
+# SocketCanTransport — raw SocketCAN read-only discovery (Linux)
 # ========================================================================
 
 class SocketCanTransport(Transport):
@@ -251,10 +271,12 @@ class SocketCanTransport(Transport):
             "comm_mode": {},
             "note": "read-only discovery; XCP framing not implemented",
         }
+        self._bus: Any = None
 
     def connect(self) -> bool:
         try:
             import can  # type: ignore
+
             self._bus = can.interface.Bus(channel=self.channel, bustype="socketcan")
         except ImportError:
             self.info["error"] = "python-can not installed"
@@ -276,7 +298,7 @@ class SocketCanTransport(Transport):
         self._bus = None
 
     def read_raw(self, address: int, size: int) -> bytes | None:
-        # Read-only discovery: cannot do targeted memory reads on raw CAN.
+        # Read-only discovery: no targeted memory read on raw CAN.
         return None
 
     def write_raw(self, address: int, data: bytes) -> bool:

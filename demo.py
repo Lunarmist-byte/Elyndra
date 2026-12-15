@@ -1,22 +1,43 @@
 #!/usr/bin/env python3
-"""Member 3 self-check — fully offline, no hardware or libraries required.
+"""Member 3 self-check — standards-accurate, offline-safe by default.
 
-Wiring: recommendation -> package -> simulation -> recovery -> XCP readiness
-(virtual transport; pyxcp transport exercised if available).
+SAFETY NOTICE: this demo performs NO live ECU write unless you explicitly
+pass --authorize AND the connected ECU reports calibration support.
+
+Wiring:
+  A2L discovery -> recommendation -> package -> offline simulation
+  (with side-effects) -> write-verify rollback -> XCP transport readiness
+
+Live targets (optional flags):
+  --run-xcp      : connect to XCPlite hello_xcp (XCP-on-Ethernet, UDP 5555)
+  --observe-can  : observe CAN bus read-only via SocketCAN (EcuBus-Pro source)
+  --authorize    : enable the Member 3 calibration write path (DANGER)
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import struct
 
 from calibration import Package, new_version, now_iso
 from recommend import Engine
 from simulate import Simulator
-from transport import VirtualTransport, PyxcpTransport
-from xcp import XcpClient, RecoveryManager
+from transport import VirtualTransport, PyxcpTransport, SocketCanTransport
+from xcp import (
+    XcpClient,
+    RecoveryManager,
+    connect_virtual_xcp_ecu,
+    observe_can_bus,
+)
 
 
-def main() -> None:
+def struct_pack_U16(value: int) -> bytes:
+    return struct.pack(">H", value & 0xFFFF)
+
+
+def run_offline_flow() -> None:
+    """Fully offline self-check using a virtual transport."""
     eng = Engine()
 
     diagnoses = [
@@ -31,71 +52,195 @@ def main() -> None:
     ]
 
     print("=== Calibration recommendations ===")
+    current_values = {
+        "fuel_injector_scaling": 1.0, "fuel_pressure_offset": 0.0,
+        "air_fuel_ratio_target": 14.7, "temp_offset": 0.0,
+    }
     for d in diagnoses:
-        rec = eng.recommend(d)
+        rec = eng.recommend(d, current_values=current_values)
         print(f"\nFault: {d['fault_category']} (conf {d['confidence']})")
         if rec.rejected:
             print(f"  REJECTED: {rec.reject_reason}")
             continue
         for c in rec.candidates:
             print(f"  {c.parameter} ({c.adjustment_type}): "
-                  f"{c.old_value} -> {c.new_value} {c.unit}")
+                  f"{c.old_value} -> {c.new_value} {c.unit} "
+                  f"[{c.min}, {c.max}] ASIL={c.asil}")
             print(f"    safety_ok={c.safety_ok} {c.reason}")
 
-    # Package + offline simulation
-    rec = eng.recommend(diagnoses[1])
+    # Package + offline simulation (Member 3 deliverable).
+    rec = eng.recommend(diagnoses[1], current_values=current_values)
     pkg = Package(
         version=new_version(), timestamp=now_iso(),
         ecu_id="bench-ecu-01", fault_category=rec.fault_category,
-        baseline_snapshot={"fuel_injector_scaling": 1.0, "fuel_pressure_offset": 0.0},
+        baseline_snapshot=dict(current_values),
     )
     for c in rec.candidates:
         if c.safety_ok:
             pkg.changes.append(c.to_change())
 
-    sim = Simulator({"fuel_injector_scaling": 1.0, "fuel_pressure_offset": 0.0})
+    sim = Simulator(dict(current_values))
     res = sim.evaluate(pkg)
-    pkg.validation_result = {"passed": res.passed, "deltas": res.deltas}
+    pkg.validation_result = {
+        "passed": res.passed,
+        "deltas": res.deltas,
+        "side_effects": res.side_effects,
+    }
+    # Member 4 authorization step (simulated): approve before apply.
+    pkg.approve(
+        authorized_by="Member-4-safety-gate",
+        checks=["bounds-within-A2L-limits", "max_delta-respected",
+                "no-unauthorized-write"],
+        asil="ASIL_C",
+    )
     pkg.mark_applied()
 
     print("\n=== Package + offline simulation ===")
     print(f"status={pkg.status} passed={res.passed}")
     print(f"deltas={res.deltas}")
+    if res.side_effects:
+        print("side-effects (review with Member 4 safety gate):")
+        for p, delta, note in res.side_effects:
+            print(f"  {p}: {delta:+.4f} ({note})")
     for crit, ok, note in res.checks:
         print(f"  {crit}: {'PASS' if ok else 'FAIL'} ({note})")
 
-    # Recovery with virtual transport (offline; no real ECU)
-    mgr = RecoveryManager()
-    mgr.snapshot(pkg, {"fuel_injector_scaling": 1.0})
-    rres = mgr.rollback(pkg, authorized=False)
-    print(f"\n=== Recovery ===\n{rres.detail} (ok={rres.ok})")
-    print(f"package status: {pkg.status}")
-
-    # XCP readiness: virtual transport (offline-safe default)
-    client = XcpClient()
+    # Recovery: write-verify-rollback on a virtual transport that reports
+    # calibration support (offline simulation of an ECU that supports it).
+    print("\n=== Recovery (write-verify rollback on virtual ECU) ===")
+    vt = VirtualTransport(
+        supports_calibration=True,
+        memory={0x80010004: struct_pack_U16(1000),
+                0x80010000: struct_pack_U32(10000),
+                0x80010008: struct_pack_F32(1.0)},
+    )
+    client = XcpClient(transport=vt,
+                       a2l_path="XCPlite/hello_xcp_V2.3.a2l")
     client.connect()
-    print("\n=== XCP readiness (virtual transport) ===")
-    print(f"connected={client.info.connected}")
-    print(f"supports_calibration={client.info.supports_calibration}")
-    print("live write: gated on ECU support + authorization (not attempted)")
+    client.discover()
+    mgr = RecoveryManager(xcp=client)
+    mgr.snapshot(pkg, current_values)
+    rres = mgr.rollback(pkg, authorized=True)
+    print(f"{rres.detail} (ok={rres.ok})")
+    print(f"package status: {pkg.status}")
+    client.disconnect()
 
-    # XCP readiness: pyxcp transport degrades gracefully if unavailable
-    print("\n=== XCP readiness (pyxcp transport) ===")
-    pt = PyxcpTransport(channel="vcan0", interface="can")
-    client_pt = XcpClient(transport=pt)
-    info = client_pt.connect()
-    print(f"connected={info.connected} error={info.error}")
+
+def struct_pack_U32(value: int) -> bytes:
+    return struct.pack(">I", value & 0xFFFFFFFF)
+
+
+def struct_pack_F32(value: float) -> bytes:
+    return struct.pack(">f", value)
+
+
+def run_live_xcp_flow(host: str, port: int, authorize: bool) -> None:
+    """Connect to XCPlite hello_xcp and demonstrate discovery + guarded write."""
+    print(f"\n=== Live XCP flow: {host}:{port} (authorize={authorize}) ===")
+    try:
+        client = connect_virtual_xcp_ecu(host=host, port=port)
+    except RuntimeError as exc:
+        print(f"XCP connect failed (safe fallback): {exc}")
+        print("Tip: build and start XCPlite hello_xcp first "
+              "(see MEMBER3_RUN.md).")
+        return
+
+    info = client.info
+    print(f"connected={info.connected}")
     print(f"supports_calibration={info.supports_calibration}")
-    client_pt.disconnect()
+    print(f"server_id={info.server_id}")
+    print(f"calibration_page={info.calibration_page}")
 
-    # A2L discovery from vendored XCPlite sample (read-only)
-    client2 = XcpClient(a2l_path="XCPlite/hello_xcp_V2.3.a2l")
-    chars = client2.discover()
-    print("\n=== A2L discovery ===")
-    print(f"characteristics={[c.name for c in chars]}")
-    for c in chars:
-        print(f"  {c.name}: addr=0x{c.address:X} dtype={c.datatype} "
-              f"[{c.min}, {c.max}] unit={c.unit}")
+    chars = client.characteristics()
+    print(f"discovered characteristics: {list(chars.keys())}")
+
+    # Read a characteristic (always allowed, read-only).
+    if "params.counter_max" in chars:
+        val = client.read("params.counter_max")
+        print(f"read params.counter_max = {val}")
+
+    # Guarded write — ONLY if authorized AND ECU supports calibration.
+    if authorize and info.supports_calibration and "params.counter_max" in chars:
+        print("Authorization granted and ECU supports calibration — "
+              "attempting write-verify on params.counter_max ...")
+        try:
+            ok = client.write("params.counter_max", 2000, authorized=True)
+            print(f"write params.counter_max=2000 -> {'OK' if ok else 'FAILED'}")
+            if ok:
+                rb = client.read("params.counter_max")
+                print(f"readback params.counter_max = {rb}")
+        except Exception as exc:
+            print(f"Write blocked by safety gate: {exc}")
+    else:
+        print("Write path: not attempted "
+              f"(authorize={authorize}, supports_calibration={info.supports_calibration}).")
+
+    client.disconnect()
+
+
+def run_can_observe_flow(channel: str) -> None:
+    """Observe a CAN bus read-only (e.g. traffic from EcuBus-Pro simulate)."""
+    print(f"\n=== CAN observation (read-only): {channel} ===")
+    try:
+        transport = observe_can_bus(channel=channel)
+    except RuntimeError as exc:
+        print(f"CAN open failed (safe fallback): {exc}")
+        print("Tip: bring up the SocketCAN interface and start EcuBus-Pro "
+              "simulate vendor on it (see MEMBER3_RUN.md).")
+        return
+
+    print(f"connected={transport.is_connected()}")
+    print("supports_calibration=False (read-only SocketCAN transport)")
+    print("Reading frames (Ctrl-C to stop)...")
+
+    try:
+        import can  # type: ignore
+        bus = getattr(transport, "_bus", None)
+        if bus is None:
+            print("No underlying CAN bus available.")
+            transport.disconnect()
+            return
+        count = 0
+        for msg in bus:
+            count += 1
+            print(f"  frame id=0x{msg.arbitration_id:03X} "
+                  f"dlc={msg.dlc} data={msg.data.hex(' ')}")
+            if count >= 10:
+                break
+    except KeyboardInterrupt:
+        pass
+    finally:
+        transport.disconnect()
+    print("CAN observation stopped.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Member 3 ECU calibration demo (offline-safe by default).")
+    parser.add_argument("--run-xcp", action="store_true",
+                        help="connect to XCPlite hello_xcp XCP server")
+    parser.add_argument("--host", default="localhost",
+                        help="XCP server host (default: localhost)")
+    parser.add_argument("--port", type=int, default=5555,
+                        help="XCP server port (default: 5555)")
+    parser.add_argument("--observe-can", action="store_true",
+                        help="observe CAN bus read-only via SocketCAN")
+    parser.add_argument("--can-channel", default="vcan0",
+                        help="SocketCAN channel (default: vcan0)")
+    parser.add_argument("--authorize", action="store_true",
+                        help="DANGER: enable Member 3 calibration write path")
+
+    args = parser.parse_args()
+
+    run_offline_flow()
+
+    if args.run_xcp:
+        run_live_xcp_flow(args.host, args.port, args.authorize)
+
+    if args.observe_can:
+        run_can_observe_flow(args.can_channel)
+
+    print("\n=== Member 3 demo complete ===")
 
 
 if __name__ == "__main__":
