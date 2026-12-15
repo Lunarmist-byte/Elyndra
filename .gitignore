@@ -1,15 +1,42 @@
-# Keep CAN datasets local
+
+# --- Project Specific ---
+can_env/
+EcuBus-Pro/
+XCPlite/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- C / C++ ---
+# Object files and precompiled headers
+*.o
+*.obj
+*.ko
+*.gch
+*.pch
+
+# Libraries and executables
+*.a
+*.lib
+
+# --- Local CAN datasets ---
 /data/*
 !/data/.gitkeep
 
-# Keep generated logs local
+# --- Generated CAN logs ---
 /logs/*
 !/logs/.gitkeep
 
-# Python cache
-__pycache__/
-*.pyc
-
-# Virtual environments
+# --- Virtual environments ---
 .venv/
 venv/
