@@ -1,0 +1,12 @@
+
+VERSION "Elyndra Multi-DBC Test"
+
+NS_ :
+
+BS_:
+
+BU_: ECU
+
+BO_ 512 VehicleStatus: 8 ECU
+ SG_ BatteryVoltage : 0|16@1+ (0.01,0) [0|655.35] "V" ECU
+ SG_ EngineTemperature : 16|8@1+ (1,-40) [-40|215] "degC" ECU
