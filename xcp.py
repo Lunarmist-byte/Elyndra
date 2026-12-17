@@ -33,7 +33,7 @@ from constants import (
     XCP_OK, XCP_ERR_ACCESS_LOCKED, XCP_ERR_ACCESS_DENIED,
     XCP_ERR_PAGE_NOT_VALID, datatype_info,
 )
-from exceptions import SafetyError, XcpError
+from exceptions import SafetyError, XcpError, TransportError
 from transport import Transport, VirtualTransport, crc16_ccitt
 
 
@@ -63,6 +63,8 @@ class ConnectionInfo:
     error: str | None = None
     calibration_page: int = 0
     daq_clock_ms: int | None = None
+    xcp_version: str | None = None
+    vendor_id: str | None = None
 
 
 @dataclass
@@ -81,6 +83,17 @@ _DTYPE_FORMATS: dict[str, tuple[str, int]] = {
     "A_UINT8": ("B", 1), "A_UINT16": (">H", 2), "A_UINT32": (">I", 4),
     "A_INT8": ("b", 1), "A_INT16": (">h", 2), "A_INT32": (">i", 4),
     "A_FLOAT32": (">f", 4), "A_FLOAT64": (">d", 8),
+}
+
+# Default adaptive timeout multipliers per operation type
+DEFAULT_TIMEOUTS: dict[str, float] = {
+    "connect": 10.0,
+    "upload": 5.0,
+    "download": 5.0,
+    "get_id": 5.0,
+    "get_comm_mode": 5.0,
+    "cal_page": 5.0,
+    "daq": 5.0,
 }
 
 
@@ -127,23 +140,33 @@ def _decode(datatype: str, raw: bytes) -> float | None:
 
 
 class XcpClient:
-    """ASAM XCP master client over any Transport."""
+    """ASAM XCP master client over any Transport.
+
+    Works with any ECU that implements ASAM XCP. ECU identification and
+    calibration support are probed at connect time and never assumed.
+    """
 
     def __init__(
         self,
         transport: Transport | None = None,
         a2l_path: str | None = None,
         seed_key_provider: Any | None = None,
+        timeouts: dict[str, float] | None = None,
     ):
         self.transport: Transport = transport or VirtualTransport()
         self.a2l_path = a2l_path or ""
         self.seed_key_provider = seed_key_provider
+        self.timeouts = dict(DEFAULT_TIMEOUTS)
+        if timeouts:
+            self.timeouts.update(timeouts)
         self.info = ConnectionInfo(a2l_path=self.a2l_path)
         self._chars: dict[str, Characteristic] = {}
         self._session_id: str | None = None
 
-    def connect(self, timeout: float = 5.0) -> ConnectionInfo:
-        ok = self.transport.connect(timeout=timeout)
+    def connect(self, timeout: float | None = None) -> ConnectionInfo:
+        """Connect to the ECU transport with ECU identification probing."""
+        connect_timeout = timeout if timeout is not None else self.timeouts["connect"]
+        ok = self.transport.connect(timeout=connect_timeout)
         self.info.connected = bool(ok)
         self.info.interface = getattr(self.transport, "interface", "")
         self.info.channel = getattr(self.transport, "channel", "")
@@ -152,7 +175,66 @@ class XcpClient:
         self.info.supports_calibration = self.transport.supports_calibration()
         self.info.error = self.transport.info.get("error")
         self._session_id = f"xcp-{self.info.channel}" if self.info.connected else None
+
+        if self.info.connected:
+            # Probe ECU identification (best-effort, never blocking)
+            try:
+                sid = self.get_id()
+                if sid:
+                    self.info.server_id = sid
+                    self.info.ecu_id = sid.get("vendor_id", sid.get("ecu_id", ""))
+                    self.info.vendor_id = sid.get("vendor_id", "")
+                    self.info.xcp_version = sid.get("xcp_version", "")
+            except Exception:
+                pass
+
+            # Probe communication mode info (best-effort)
+            try:
+                cmi = self._probe_comm_mode()
+                if cmi:
+                    self.info.comm_mode = cmi
+            except Exception:
+                pass
+
+            # Calibration support is determined by ECU identification +
+            # A2L, never assumed from transport alone
+            self._infer_calibration_support()
+
         return self.info
+
+    def _infer_calibration_support(self) -> None:
+        """Infer calibration support from ECU ID / comm mode info.
+
+        Never assumes support; requires explicit evidence from the ECU.
+        """
+        # Check comm mode info for calibration-related flags
+        cmi = self.info.comm_mode or {}
+        # XCP comm mode info may indicate calibration support via
+        # resource/protection status or calibration page count
+        if cmi.get("cal_page_count", 0) > 0:
+            self.info.supports_calibration = True
+        # Check server ID for calibration-capable ECU signatures
+        sid = self.info.server_id or {}
+        if sid.get("supports_calibration") is True:
+            self.info.supports_calibration = True
+        # Default: remains False unless explicitly confirmed
+
+    def _probe_comm_mode(self) -> dict[str, Any] | None:
+        """Probe XCP GET_COMM_MODE_INFO (best-effort)."""
+        if not self.info.connected:
+            return None
+        master = getattr(self.transport, "_master", None)
+        if master is None:
+            return None
+        try:
+            fn = getattr(master, "getCommModeInfo", None)
+            if fn is not None:
+                result = fn()
+                if isinstance(result, dict):
+                    return result
+        except Exception:
+            pass
+        return None
 
     def disconnect(self) -> None:
         try:
@@ -164,6 +246,7 @@ class XcpClient:
         self._session_id = None
 
     def get_id(self) -> dict[str, Any] | None:
+        """Get ECU identification (XCP GET_ID / UDS equivalent)."""
         if not self.info.connected:
             return None
         master = getattr(self.transport, "_master", None)
@@ -172,12 +255,24 @@ class XcpClient:
         try:
             fn = getattr(master, "getId", None) or getattr(master, "get_id", None)
             if fn is not None:
-                return fn()
+                result = fn()
+                if isinstance(result, dict):
+                    return result
+                # Some transports return raw bytes or objects; try to normalize
+                return {"raw": str(result)}
         except Exception:
             pass
-        return dict(self.info.server_id) or None
+        return None
 
     def unlock(self, resource: int = 0x00, seed: bytes | None = None) -> bool:
+        """XCP UNLOCK (security access).
+
+        The ECU's seed/key algorithm is proprietary. This client never guesses
+        a key. If a seed_key_provider callable was supplied and the ECU issued
+        a seed, it is used; otherwise unlock reports locked and the caller
+        must obtain the key through the ECU's documented channel
+        (e.g. UDS 0x27 Security Access via the OEM).
+        """
         if not self.info.connected:
             return False
         master = getattr(self.transport, "_master", None)
@@ -204,6 +299,12 @@ class XcpClient:
             return False
 
     def discover(self) -> list[Characteristic]:
+        """Parse A2L for calibration characteristics (read-only).
+
+        If no A2L path is configured, returns empty list. The caller can
+        manually add characteristics via add_characteristic() for ECUs
+        without an A2L file.
+        """
         chars: list[Characteristic] = []
         path = self.a2l_path
         if not path:
@@ -239,6 +340,22 @@ class XcpClient:
     def characteristics(self) -> dict[str, Characteristic]:
         return dict(self._chars)
 
+    def add_characteristic(self, ch: Characteristic) -> None:
+        """Manually add a calibration characteristic (for ECUs without A2L)."""
+        self._chars[ch.name] = ch
+        if ch.name not in [c.name for c in self.info.characteristics]:
+            self.info.characteristics.append(ch)
+
+    def remove_characteristic(self, name: str) -> bool:
+        """Remove a characteristic by name."""
+        if name in self._chars:
+            del self._chars[name]
+            self.info.characteristics = [
+                c for c in self.info.characteristics if c.name != name
+            ]
+            return True
+        return False
+
     def get_cal_page(self) -> int | None:
         if not self.info.connected:
             return None
@@ -257,6 +374,7 @@ class XcpClient:
         return self.info.calibration_page
 
     def set_cal_page(self, page: int) -> bool:
+        """Switch calibration page (ASAM XCP SET_CAL_PAGE). Explicit only."""
         if not self.info.connected:
             return False
         master = getattr(self.transport, "_master", None)
@@ -272,19 +390,29 @@ class XcpClient:
         except Exception:
             return False
 
-    def read(self, name: str, timeout: float = 5.0) -> float | None:
+    def read(self, name: str, timeout: float | None = None) -> float | None:
+        """Read a calibration characteristic. None on any failure (safe fallback)."""
         char = self._chars.get(name)
         if char is None:
             return None
         st = _struct_for(char.datatype)
         if st is None:
             return None
-        raw = self.transport.read_raw(char.address, st.size, timeout=timeout)
+        read_timeout = timeout if timeout is not None else self.timeouts["upload"]
+        raw = self.transport.read_raw(char.address, st.size, timeout=read_timeout)
         if raw is None:
             return None
         return _decode(char.datatype, raw)
 
-    def write(self, name: str, value: Any, authorized: bool = False, timeout: float = 5.0) -> bool:
+    def write(self, name: str, value: Any, authorized: bool = False,
+              timeout: float | None = None) -> bool:
+        """Hot-calibration write.
+
+        Requires ALL of: connected + supports_calibration + authorized +
+        discovered characteristic within declared min/max. Verified by
+        readback; returns False on transport failure, raises only on
+        safety-gate violation.
+        """
         if not self.info.connected:
             raise SafetyError("Not connected to an ECU.")
         if not self.info.supports_calibration:
@@ -312,15 +440,17 @@ class XcpClient:
         if not payload:
             return False
 
-        ok = self.transport.write_raw(char.address, payload, timeout=timeout)
+        write_timeout = timeout if timeout is not None else self.timeouts["download"]
+        ok = self.transport.write_raw(char.address, payload, timeout=write_timeout)
         if not ok:
             return False
-        readback = self.read(name, timeout=timeout)
+        readback_timeout = timeout if timeout is not None else self.timeouts["upload"]
+        readback = self.read(name, timeout=readback_timeout)
         if readback is None or abs(readback - num) > 1e-6:
             return False
         return True
 
-    def start_daq(self, daq_list: int = 0) -> bool:
+    def start_daq(self, daq_list: int = 0, timeout: float | None = None) -> bool:
         if not self.info.connected:
             return False
         master = getattr(self.transport, "_master", None)
@@ -330,12 +460,13 @@ class XcpClient:
             fn = getattr(master, "startStopDaqList", None)
             if fn is None:
                 return False
+            daq_timeout = timeout if timeout is not None else self.timeouts["daq"]
             fn(daq_list, 1)
             return True
         except Exception:
             return False
 
-    def stop_daq(self, daq_list: int = 0) -> bool:
+    def stop_daq(self, daq_list: int = 0, timeout: float | None = None) -> bool:
         if not self.info.connected:
             return False
         master = getattr(self.transport, "_master", None)
@@ -345,12 +476,13 @@ class XcpClient:
             fn = getattr(master, "startStopDaqList", None)
             if fn is None:
                 return False
+            daq_timeout = timeout if timeout is not None else self.timeouts["daq"]
             fn(daq_list, 0)
             return True
         except Exception:
             return False
 
-    def read_daq(self, daq_list: int = 0) -> list[float] | None:
+    def read_daq(self, daq_list: int = 0, timeout: float | None = None) -> list[float] | None:
         if not self.info.connected:
             return None
         master = getattr(self.transport, "_master", None)
@@ -360,6 +492,7 @@ class XcpClient:
             fn = getattr(master, "readDaq", None)
             if fn is None:
                 return None
+            daq_timeout = timeout if timeout is not None else self.timeouts["daq"]
             return fn(daq_list)
         except Exception:
             return None
@@ -436,11 +569,17 @@ def connect_virtual_xcp_ecu(
     host: str = "localhost",
     port: int = 5555,
     a2l_path: str = "XCPlite/hello_xcp_V2.3.a2l",
+    timeouts: dict[str, float] | None = None,
 ) -> XcpClient:
+    """Connect to an XCP-over-Ethernet ECU.
+
+    Works with any XCP-on-Ethernet server. No ECU-specific assumptions.
+    """
     from transport import PyxcpTransport
     client = XcpClient(
         transport=PyxcpTransport(channel=f"{host}:{port}", interface="eth"),
         a2l_path=a2l_path,
+        timeouts=timeouts,
     )
     info = client.connect()
     if not info.connected:
@@ -450,6 +589,11 @@ def connect_virtual_xcp_ecu(
 
 
 def observe_can_bus(channel: str = "vcan0") -> SocketCanTransport:
+    """Observe a CAN bus read-only (e.g. traffic from EcuBus-Pro).
+
+    Returns a connected SocketCanTransport (read-only). No calibration writes
+    are possible through this transport.
+    """
     from transport import SocketCanTransport
     transport = SocketCanTransport(channel=channel)
     if not transport.connect():

@@ -47,7 +47,7 @@ struct SimulationResult {
 /*
  * Simulator - offline calibration evaluation against a signal model.
  * Models signal coupling to catch cross-parameter regressions before
- * any ECU write. No dynamic allocation.
+ * any ECU write. All coupling factors are injectable; nothing is guessed.
  */
 class Simulator {
 public:
@@ -187,6 +187,7 @@ public:
                 if (model_used_[i] &&
                     std::strcmp(model_names_[i], ch.parameter) == 0) {
                     new_val = model_values_[i];
+                    old_val = ch.old_value;
                     break;
                 }
             }

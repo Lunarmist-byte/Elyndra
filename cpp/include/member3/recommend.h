@@ -5,12 +5,14 @@
 
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace member3 {
 
 /*
  * CalibrationCandidate - a bounded calibration parameter recommendation.
  * Each candidate carries its own safe min/max, ASIL class, and rate limit.
+ * All values come from the ECU's A2L / config; nothing is guessed.
  */
 struct CalibrationCandidate {
     char parameter[MAX_PARAMETER_NAME_LEN] = {};
@@ -52,6 +54,14 @@ struct CalibrationCandidate {
         }
         return c;
     }
+
+    [[nodiscard]] bool validate() const noexcept {
+        if (min_val > max_val) return false;
+        if (new_value < min_val || new_value > max_val) return false;
+        if (confidence < 0.0 || confidence > 1.0) return false;
+        if (max_delta < 0.0) return false;
+        return true;
+    }
 };
 
 struct FaultMapEntry {
@@ -69,19 +79,26 @@ struct HardwareFaultEntry {
 /*
  * RecommendationEngine - converts Member 2 fault diagnoses into bounded
  * calibration candidates. Hardware / non-calibration faults are rejected.
- * The fault->candidate map is injectable for production use.
+ * The fault->candidate map is injectable; load it from the target ECU's A2L
+ * or a versioned config file. No calibration parameters are assumed.
  */
 class RecommendationEngine {
 public:
     RecommendationEngine() = default;
 
     // Register calibration candidates for a fault category.
-    // Returns false if the fault map is full.
+    // Returns false if the fault map is full or validation fails.
     [[nodiscard]] bool register_fault(
         const char* fault_category,
         const CalibrationCandidate* candidates,
         uint32_t num_candidates) noexcept {
-        if (num_candidates > MAX_CANDIDATES_PER_FAULT) return false;
+        if (num_candidates == 0 || num_candidates > MAX_CANDIDATES_PER_FAULT)
+            return false;
+
+        // Validate all candidates first
+        for (uint32_t i = 0; i < num_candidates; ++i) {
+            if (!candidates[i].validate()) return false;
+        }
 
         // Find existing or empty slot
         for (uint32_t i = 0; i < MAX_FAULTS_IN_MAP; ++i) {
@@ -115,6 +132,17 @@ public:
                              MAX_FAULT_CATEGORY_LEN - 1);
                 hardware_faults_[i].name[MAX_FAULT_CATEGORY_LEN - 1] = '\0';
                 hardware_faults_[i].used = true;
+                return;
+            }
+        }
+    }
+
+    // Remove a fault from the hardware-fault set
+    void unmark_hardware(const char* fault_category) noexcept {
+        for (uint32_t i = 0; i < MAX_HARDWARE_FAULTS; ++i) {
+            if (hardware_faults_[i].used &&
+                std::strcmp(hardware_faults_[i].name, fault_category) == 0) {
+                hardware_faults_[i].used = false;
                 return;
             }
         }
@@ -157,11 +185,12 @@ public:
         rec.is_calibration_plausible = is_calibration_plausible;
         rec.confidence = confidence;
 
-        // Reject non-calibration faults
+        // Reject non-calibration faults outright
         if (!is_calibration_plausible || is_hardware_fault(fault_category)) {
             rec.rejected = true;
             std::strncpy(rec.reject_reason,
-                "Not a calibration fault; requires physical repair.", 255);
+                "Not a calibration fault; requires physical repair or sensor replacement.",
+                255);
             rec.reject_reason[255] = '\0';
             return rec;
         }
@@ -179,7 +208,9 @@ public:
         if (!entry) {
             rec.rejected = true;
             std::snprintf(rec.reject_reason, 256,
-                "No calibration mapping for fault '%s'.", fault_category);
+                "No calibration mapping for fault '%s'. "
+                "Load ECU-specific mapping from A2L or config before applying.",
+                fault_category);
             return rec;
         }
 
@@ -200,7 +231,7 @@ public:
             }
             dst.old_value = old_value;
 
-            // Compute target value with max_delta clamping
+            // Compute candidate value with max_delta clamping
             double target = compute_target(src);
             if (src.adjustment_type == AdjustmentType::Reset) {
                 dst.new_value = target;
@@ -223,6 +254,14 @@ public:
         }
 
         return rec;
+    }
+
+    [[nodiscard]] uint32_t num_faults_registered() const noexcept {
+        uint32_t count = 0;
+        for (uint32_t i = 0; i < MAX_FAULTS_IN_MAP; ++i) {
+            if (fault_map_[i].used) count++;
+        }
+        return count;
     }
 
 private:
@@ -248,6 +287,7 @@ private:
 };
 
 // Register default hardware faults (sensor failure, wiring, etc.)
+// These are ECU-agnostic but should be confirmed per-ECU family.
 inline void register_default_hardware_faults(RecommendationEngine& eng) noexcept {
     const char* faults[] = {
         "temperature_sensor_failure",
@@ -258,6 +298,8 @@ inline void register_default_hardware_faults(RecommendationEngine& eng) noexcept
         "open_circuit_sensor",
         "wiring_fault",
         "mechanical_fault",
+        "sensor_failure",
+        "electrical_fault",
     };
     for (const char* f : faults) {
         eng.mark_hardware(f);

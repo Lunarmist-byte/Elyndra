@@ -162,6 +162,8 @@ class PyxcpTransport(Transport):
     """XCP client transport backed by pyxcp (Master over Can/Eth).
 
     Degrades gracefully if pyxcp is missing or the bus cannot be opened.
+    The config object is built generically; ECU-specific parameters (baud
+    rate, CAN IDs, etc.) must come from the target's A2L / documentation.
     """
 
     def __init__(self, channel: str = "", interface: str = "can", **kwargs: Any):
@@ -218,13 +220,18 @@ class PyxcpTransport(Transport):
             return False
 
     def _build_can_config(self) -> Any:
+        """Build a generic CAN config for pyxcp.
+
+        Concrete ECU settings (baud rate, CAN IDs) must come from the
+        target's A2L / documentation. This provides sensible defaults.
+        """
         from types import SimpleNamespace
 
         cfg = SimpleNamespace()
         cfg.can = SimpleNamespace()
         cfg.can.can_id_master = 1
         cfg.can.can_id_slave = 2
-        cfg.can.interface = "MockCanInterface"
+        cfg.can.interface = kwargs_get(self, "can_interface", "MockCanInterface")
         cfg.can.channel = self.channel or "vcan0"
         cfg.can.use_default_listener = False
         cfg.can.fd = False
@@ -240,6 +247,10 @@ class PyxcpTransport(Transport):
         return cfg
 
     def _build_eth_config(self, timeout: float) -> Any:
+        """Build a generic Ethernet config for pyxcp.
+
+        Host and port come from the channel string (host:port).
+        """
         from types import SimpleNamespace
 
         host, port = self.channel.split(":")
@@ -349,3 +360,8 @@ class SocketCanTransport(Transport):
 
     def write_raw(self, address: int, data: bytes, timeout: float = 5.0) -> bool:
         return False
+
+
+def kwargs_get(obj: Any, key: str, default: Any = None) -> Any:
+    """Helper to get a kwarg from a Transport's init kwargs."""
+    return getattr(obj, "_kwargs", {}).get(key, default)

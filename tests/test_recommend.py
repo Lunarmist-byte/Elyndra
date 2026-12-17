@@ -8,6 +8,21 @@ from recommend import Candidate, Engine
 
 def test_recommend_calibration_fault():
     eng = Engine()
+    # Register a mapping first (production loads from A2L/config)
+    eng.register("lean_condition", [
+        {
+            "parameter": "fuel_injector_scaling",
+            "adjustment_type": "scale",
+            "unit": "ratio",
+            "default": 1.0,
+            "min": 0.85,
+            "max": 1.15,
+            "asil": "ASIL_C",
+            "max_delta": 0.05,
+            "rationale": "Increase fuel delivery",
+            "validation_criteria": ["STFT/LTFT within ±5%"],
+        }
+    ])
     diagnosis = {
         "fault_category": "lean_condition",
         "confidence": 0.81,
@@ -95,7 +110,7 @@ def test_engine_register():
             "asil": "ASIL_A",
             "max_delta": 1.0,
             "rationale": "Test param",
-            "validation": ["Test ok"],
+            "validation_criteria": ["Test ok"],
         }
     ]
     eng.register("new_fault", new_cands)

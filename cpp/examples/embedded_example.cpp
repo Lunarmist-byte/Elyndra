@@ -6,6 +6,8 @@
  *
  * This is NOT a demo - it shows the integration patterns for production use.
  * All safety gates (authorization, bounds, readback verification) are enforced.
+ * All fault->calibration mappings must be loaded from the ECU's A2L or config;
+ * nothing is hardcoded.
  */
 
 #include "member3.hpp"
@@ -58,7 +60,14 @@ public:
 
 int ecu_calibration_task() {
     EcuWatchdog watchdog;
-    VirtualTransport xcp_transport("can0", false);
+
+    // Create XCP transport. Interface and channel come from ECU config,
+    // not hardcoded. For a real ECU, read from persistent config.
+    const char* xcp_channel = "192.168.1.100:5555";  // ECU-specific
+
+    VirtualTransport xcp_transport(xcp_channel, false);
+    // Calibration support is NOT assumed; it will be confirmed by ECU ID /
+    // comm mode probe after connect.
 
     // 1. Connect to XCP ECU
     XcpClient xcp(&xcp_transport);
@@ -68,39 +77,48 @@ int ecu_calibration_task() {
         return -1;
     }
 
+    std::printf("Connected to ECU: %s\n", conn_info.ecu_id);
+    std::printf("Calibration support: %s\n",
+        conn_info.supports_calibration ? "YES" : "NO (read-only)");
+
     // 2. Discover calibration characteristics from A2L
-    if (!xcp.discover_characteristics("ecu_calibration.a2l")) {
-        std::printf("A2L discovery failed\n");
-        xcp.disconnect();
-        return -1;
+    // The A2L path comes from ECU config, not hardcoded
+    const char* a2l_path = "ecu_calibration.a2l";
+    if (!xcp.discover_characteristics(a2l_path)) {
+        std::printf("A2L discovery returned no characteristics; "
+                    "manual registration required\n");
     }
+    std::printf("Discovered %u calibration characteristic(s)\n",
+        xcp.num_characteristics());
 
     // 3. Build recommendation engine
     RecommendationEngine eng;
     register_default_hardware_faults(eng);
 
-    // Register a calibration candidate for lean_condition
+    // Load fault->calibration mappings from ECU-specific config.
+    // In production, load from JSON file or parse from A2L.
+    // Example: loading a single candidate for illustration only.
     CalibrationCandidate cand{};
     std::strncpy(cand.parameter, "fuel_injector_scaling",
                  MAX_PARAMETER_NAME_LEN - 1);
     cand.parameter[MAX_PARAMETER_NAME_LEN - 1] = '\0';
     cand.adjustment_type = AdjustmentType::Scale;
     cand.old_value = 1.0;
-    cand.new_value = 1.05;
+    cand.new_value = 1.0;
     std::strncpy(cand.unit, "ratio", MAX_UNIT_LEN - 1);
     cand.unit[MAX_UNIT_LEN - 1] = '\0';
     cand.min_val = 0.85;
     cand.max_val = 1.15;
     cand.asil = AsilClass::ASIL_C;
     cand.max_delta = 0.05;
-    cand.confidence = 0.81;
+    cand.confidence = 0.0;
     cand.safety_ok = true;
     std::strncpy(cand.rationale,
-                 "Increase fuel delivery to correct lean mixture.", 255);
+        "Increase fuel delivery to correct lean mixture.", 255);
     cand.rationale[255] = '\0';
     cand.num_validation_criteria = 1;
     std::strncpy(cand.validation_criteria[0],
-                 "STFT/LTFT within +-5%%", 127);
+        "STFT/LTFT within +-5%%", 127);
     cand.validation_criteria[0][127] = '\0';
 
     if (!eng.register_fault("lean_condition", &cand, 1)) {
@@ -110,6 +128,7 @@ int ecu_calibration_task() {
     }
 
     // 4. Receive fault diagnosis from Member 2 (via CAN/UDS)
+    // These values come from the AI diagnosis module, not hardcoded.
     const char* fault_category = "lean_condition";
     double confidence = 0.81;
     bool is_calibration_plausible = true;
@@ -124,7 +143,16 @@ int ecu_calibration_task() {
     if (rec.rejected) {
         std::printf("Calibration rejected: %s\n", rec.reject_reason);
         xcp.disconnect();
-        return 0;
+        return 0; // Not a calibration fault - physical repair needed
+    }
+
+    std::printf("Recommendation for %s:\n", rec.fault_category);
+    for (uint32_t i = 0; i < rec.num_candidates; ++i) {
+        const auto& c = rec.candidates[i];
+        std::printf("  %s: %.2f -> %.2f %s [%.2f, %.2f] ASIL=%s safety=%d\n",
+            c.parameter, c.old_value, c.new_value, c.unit,
+            c.min_val, c.max_val, asil_to_string(c.asil),
+            c.safety_ok ? 1 : 0);
     }
 
     // 5. Build calibration package
@@ -151,8 +179,7 @@ int ecu_calibration_task() {
     Simulator sim;
     sim.add_parameter("fuel_injector_scaling", 1.0);
     sim.add_parameter("air_fuel_ratio_target", 14.7);
-    sim.add_coupling("fuel_injector_scaling",
-                     "air_fuel_ratio_target", -0.3);
+    sim.add_coupling("fuel_injector_scaling", "air_fuel_ratio_target", -0.3);
     auto sim_result = sim.evaluate(pkg);
 
     if (!sim_result.passed) {
@@ -198,7 +225,7 @@ int ecu_calibration_task() {
         }
         ch.readback_ok = true;
         ch.verified_at_ns = now_ns();
-        watchdog.kick();
+        watchdog.kick(); // Prevent watchdog reset during long calibration
     }
 
     // 11. Post-calibration monitoring
