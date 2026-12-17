@@ -8,10 +8,12 @@
  * All limits are fixed at compile time to avoid dynamic memory allocation.
  */
 
-#include <cstddef>
-#include <cstdint>
+#include <stddef.h>
+#include <stdint.h>
 
+#ifdef __cplusplus
 namespace member3 {
+#endif
 
 // Compile-time limits for embedded systems (zero dynamic allocation in hot paths)
 constexpr std::size_t MAX_PARAMETER_NAME_LEN  = 64;
@@ -37,7 +39,11 @@ constexpr std::size_t MAX_KEY_BYTES           = 16;
 constexpr std::size_t WATCHDOG_TIMEOUT_MS     = 100;
 
 // XCP protocol constants
+#ifdef __cplusplus
 constexpr uint8_t  XCP_CMD_CONNECT            = 0xFF;
+#else
+#define XCP_CMD_CONNECT            0xFF
+#endif
 constexpr uint8_t  XCP_CMD_DISCONNECT         = 0xFE;
 constexpr uint8_t  XCP_CMD_GET_STATUS         = 0xFD;
 constexpr uint8_t  XCP_CMD_GET_COMM_MODE_INFO = 0xFC;
@@ -72,6 +78,7 @@ constexpr uint8_t  UDS_SEC_REQUEST_SEED       = 0x01;
 constexpr uint8_t  UDS_SEC_SEND_KEY           = 0x02;
 
 // ASIL classes
+#ifdef __cplusplus
 enum class AsilClass : uint8_t {
     QM   = 0,
     ASIL_A,
@@ -80,8 +87,19 @@ enum class AsilClass : uint8_t {
     ASIL_D,
     Count
 };
+#else
+typedef enum AsilClass {
+    AsilClass_QM   = 0,
+    AsilClass_ASIL_A,
+    AsilClass_ASIL_B,
+    AsilClass_ASIL_C,
+    AsilClass_ASIL_D,
+    AsilClass_Count
+} AsilClass;
+#endif
 
 // Package status
+#ifdef __cplusplus
 enum class PackageStatus : uint8_t {
     Proposed  = 0,
     Approved,
@@ -90,8 +108,19 @@ enum class PackageStatus : uint8_t {
     RolledBack,
     Count
 };
+#else
+typedef enum PackageStatus {
+    PackageStatus_Proposed  = 0,
+    PackageStatus_Approved,
+    PackageStatus_Rejected,
+    PackageStatus_Applied,
+    PackageStatus_RolledBack,
+    PackageStatus_Count
+} PackageStatus;
+#endif
 
 // Adjustment types
+#ifdef __cplusplus
 enum class AdjustmentType : uint8_t {
     Shift    = 0,
     Scale,
@@ -101,9 +130,24 @@ enum class AdjustmentType : uint8_t {
     Reset,
     Count
 };
+#else
+typedef enum AdjustmentType {
+    AdjustmentType_Shift    = 0,
+    AdjustmentType_Scale,
+    AdjustmentType_Target,
+    AdjustmentType_Offset,
+    AdjustmentType_Additive,
+    AdjustmentType_Reset,
+    AdjustmentType_Count
+} AdjustmentType;
+#endif
 
 // Error codes (embedded: no exceptions)
+#ifdef __cplusplus
 enum class M3Error : uint8_t {
+#else
+typedef enum M3Error {
+#endif
     None                = 0,
     NotConnected        = 1,
     NotAuthorized       = 2,
@@ -117,9 +161,14 @@ enum class M3Error : uint8_t {
     WatchdogExpired     = 10,
     InvalidState        = 11,
     MemoryFull          = 12,
+#ifdef __cplusplus
 };
+#else
+} M3Error;
+#endif
 
 // Watchdog interface (to be implemented by platform)
+#ifdef __cplusplus
 class Watchdog {
 public:
     virtual ~Watchdog() = default;
@@ -133,7 +182,10 @@ public:
     void kick() noexcept override {}
     bool expired() const noexcept override { return false; }
 };
+#endif
 
+#ifdef __cplusplus
 } // namespace member3
+#endif
 
-#endif // MEMBER3_CONFIG_H
+#endif /* MEMBER3_CONFIG_H */

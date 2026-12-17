@@ -1,41 +1,47 @@
 #ifndef MEMBER3_CALIBRATION_H
 #define MEMBER3_CALIBRATION_H
 
-#include "config.h"
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
 
+#ifdef __cplusplus
 #include <array>
 #include <chrono>
-#include <cstdint>
-#include <cstdio>
 #include <cstring>
 #include <string>
-
 namespace member3 {
+#endif
 
 /*
  * Change - single calibration adjustment with safety metadata.
  * Fixed-size fields for embedded deployment (no std::string in hot path).
  */
+#ifdef __cplusplus
 struct Change {
-    char parameter[MAX_PARAMETER_NAME_LEN] = {};
-    AdjustmentType adjustment_type = AdjustmentType::Shift;
-    double old_value = 0.0;
-    double new_value = 0.0;
-    char unit[MAX_UNIT_LEN] = {};
-    double min_val = 0.0;
-    double max_val = 0.0;
-    AsilClass asil = AsilClass::QM;
-    char rationale[256] = {};
-    bool safety_ok = true;
-    double max_delta = 0.0;
-    double confidence = 0.0;
-    uint64_t applied_at_ns = 0;
-    uint64_t verified_at_ns = 0;
-    bool readback_ok = false;
-    bool has_readback = false;
-    uint32_t num_validation_criteria = 0;
-    char validation_criteria[MAX_VALIDATION_CRITERIA][128] = {};
-
+#else
+typedef struct Change {
+#endif
+    char parameter[MAX_PARAMETER_NAME_LEN];
+    AdjustmentType adjustment_type;
+    double old_value;
+    double new_value;
+    char unit[MAX_UNIT_LEN];
+    double min_val;
+    double max_val;
+    AsilClass asil;
+    char rationale[256];
+    bool safety_ok;
+    double max_delta;
+    double confidence;
+    uint64_t applied_at_ns;
+    uint64_t verified_at_ns;
+    bool readback_ok;
+    bool has_readback;
+    uint32_t num_validation_criteria;
+    char validation_criteria[MAX_VALIDATION_CRITERIA][128];
+#ifdef __cplusplus
     Change() = default;
 
     [[nodiscard]] bool validate() const noexcept {
@@ -55,48 +61,55 @@ struct Change {
         return delta >= -limit && delta <= limit;
     }
 };
+#else
+} calibration_change_t;
+#endif
 
 /*
  * Package - versioned, auditable calibration package.
  * Status lifecycle: Proposed -> Approved -> Applied -> RolledBack.
  * Rejected packages cannot be re-applied.
  */
+#ifdef __cplusplus
 struct Package {
-    char version[32] = {};
-    uint64_t timestamp_ns = 0;
-    char ecu_id[MAX_ECU_ID_LEN] = {};
-    char fault_category[MAX_FAULT_CATEGORY_LEN] = {};
+#else
+typedef struct Package {
+#endif
+    char version[32];
+    uint64_t timestamp_ns;
+    char ecu_id[MAX_ECU_ID_LEN];
+    char fault_category[MAX_FAULT_CAT_LEN];
 
-    // Baseline snapshot (rollback target)
+    /* Baseline snapshot (rollback target) */
     struct BaselineEntry {
-        char name[MAX_PARAMETER_NAME_LEN] = {};
-        double value = 0.0;
-        bool used = false;
+        char name[MAX_PARAMETER_NAME_LEN];
+        double value;
+        bool used;
     };
-    BaselineEntry baseline_snapshot[MAX_CHANGES_PER_PACKAGE] = {};
-    uint32_t num_baseline_entries = 0;
+    BaselineEntry baseline_snapshot[MAX_CHANGES_PER_PACKAGE];
+    uint32_t num_baseline_entries;
 
-    Change changes[MAX_CHANGES_PER_PACKAGE] = {};
-    uint32_t num_changes = 0;
+    Change changes[MAX_CHANGES_PER_PACKAGE];
+    uint32_t num_changes;
 
-    PackageStatus status = PackageStatus::Proposed;
-    char safety_checks[MAX_SAFETY_CHECKS][128] = {};
-    uint32_t num_safety_checks = 0;
+    PackageStatus status;
+    char safety_checks[MAX_SAFETY_CHECKS][128];
+    uint32_t num_safety_checks;
 
     struct Authorization {
-        char authorized_by[MAX_ECU_ID_LEN] = {};
-        char asil[16] = {};
-        uint64_t timestamp_ns = 0;
+        char authorized_by[MAX_ECU_ID_LEN];
+        char asil[16];
+        uint64_t timestamp_ns;
     };
-    Authorization authorizations[MAX_AUTHORIZATIONS] = {};
-    uint32_t num_authorizations = 0;
+    Authorization authorizations[MAX_AUTHORIZATIONS];
+    uint32_t num_authorizations;
 
-    char rollback_target[32] = {};
-    bool has_rollback_target = false;
+    char rollback_target[32];
+    bool has_rollback_target;
 
-    bool require_post_calibration_monitoring = true;
-    uint32_t monitoring_window_seconds = 300;
-
+    bool require_post_calibration_monitoring;
+    uint32_t monitoring_window_seconds;
+#ifdef __cplusplus
     Package() = default;
 
     [[nodiscard]] bool is_proposed() const noexcept {
@@ -119,7 +132,7 @@ struct Package {
                            uint32_t count) noexcept {
         num_baseline_entries =
             (count > MAX_CHANGES_PER_PACKAGE) ? MAX_CHANGES_PER_PACKAGE : count;
-        for (uint32_t i = 0; i < num_baseline_entries; ++i) {
+        for (uint32_t i = 0; i < num_baseline_entries; i++) {
             baseline_snapshot[i].used = true;
             std::strncpy(baseline_snapshot[i].name, names[i],
                          MAX_PARAMETER_NAME_LEN - 1);
@@ -134,13 +147,13 @@ struct Package {
     void approve(const char* authorized_by, const char* asil_str,
                  uint64_t timestamp_ns) {
         if (status != PackageStatus::Proposed) {
-            // In embedded: return error code instead of throwing
             return;
         }
         status = PackageStatus::Approved;
         if (num_authorizations < MAX_AUTHORIZATIONS) {
             auto& auth = authorizations[num_authorizations++];
-            std::strncpy(auth.authorized_by, authorized_by, MAX_ECU_ID_LEN - 1);
+            std::strncpy(auth.authorized_by, authorized_by,
+                         MAX_ECU_ID_LEN - 1);
             auth.authorized_by[MAX_ECU_ID_LEN - 1] = '\0';
             std::strncpy(auth.asil, asil_str, 15);
             auth.asil[15] = '\0';
@@ -167,7 +180,7 @@ struct Package {
 
     [[nodiscard]] const BaselineEntry* find_baseline(
         const char* name) const noexcept {
-        for (uint32_t i = 0; i < num_baseline_entries; ++i) {
+        for (uint32_t i = 0; i < num_baseline_entries; i++) {
             if (baseline_snapshot[i].used &&
                 std::strcmp(baseline_snapshot[i].name, name) == 0) {
                 return &baseline_snapshot[i];
@@ -177,13 +190,12 @@ struct Package {
     }
 
     [[nodiscard]] uint32_t compute_crc32() const noexcept {
-        // Simple CRC32 for package integrity verification
         uint32_t crc = 0xFFFFFFFFu;
         const uint8_t* data = reinterpret_cast<const uint8_t*>(this);
         std::size_t len = sizeof(Package);
-        for (std::size_t i = 0; i < len; ++i) {
+        for (std::size_t i = 0; i < len; i++) {
             crc ^= data[i];
-            for (int b = 0; b < 8; ++b) {
+            for (int b = 0; b < 8; b++) {
                 if (crc & 1u) crc = (crc >> 1) ^ 0xEDB88320u;
                 else crc >>= 1;
             }
@@ -191,7 +203,11 @@ struct Package {
         return ~crc;
     }
 };
+#else
+} calibration_package_t;
+#endif
 
+#ifdef __cplusplus
 inline const char* adjustment_type_to_string(AdjustmentType t) noexcept {
     switch (t) {
         case AdjustmentType::Shift:    return "shift";
@@ -230,7 +246,7 @@ inline uint64_t now_ns() noexcept {
         std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());
 }
-
 } // namespace member3
+#endif
 
-#endif // MEMBER3_CALIBRATION_H
+#endif /* MEMBER3_CALIBRATION_H */

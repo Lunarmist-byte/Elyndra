@@ -89,6 +89,16 @@ class Change(BaseModel):
         return self
 
     @property
+    def is_valid(self) -> bool:
+        if self.min > self.max:
+            return False
+        if self.new_value < self.min or self.new_value > self.max:
+            return False
+        if self.confidence < 0.0 or self.confidence > 1.0:
+            return False
+        return True
+
+    @property
     def is_proposed(self) -> bool:
         return self.status == "proposed" if hasattr(self, "status") else False
 
