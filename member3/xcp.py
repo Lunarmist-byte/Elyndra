@@ -1,41 +1,55 @@
 """Member 3 XCP client + recovery — ASAM XCP / ISO 14229 UDS aligned.
 
-SAFETY NOTICE (live automobiles):
-  This client performs live ECU calibration writes ONLY when ALL of the
-  following hold: ECU connected + ECU explicitly reports calibration support
-  (never assumed) + caller passed authorized=True (Member 4) + target is a
-  discovered A2L characteristic within declared min/max. Every write is
-  verified by readback; mismatch triggers rollback. Arbitrary memory writes
-  are never performed. Seed/Key (XCP UNLOCK / UDS 0x27) is modeled; the
-  ECU's seed/key algorithm is proprietary and must be supplied by the
-  integrator — never guessed.
+Protocol-agnostic XCP master client over any Transport. Hot calibration
+(write) is gated behind four independent conditions:
+  1. ECU connected
+  2. ECU explicitly reports calibration support (never assumed)
+  3. Caller passes authorized=True (Member 4 authorization)
+  4. Target is a discovered A2L characteristic within declared min/max
 
-Do not connect this client to a road-going ECU until Member 4 has authorized
-the specific calibration package and a tested recovery procedure exists.
+Every write is verified by readback; mismatch triggers rollback. Arbitrary
+memory writes are never performed.
+
+SAFETY NOTICE: Do not connect this client to a road-going ECU until Member 4
+has authorized the specific calibration package and a tested recovery
+procedure exists.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from struct import Struct, error as StructError
-from threading import Thread
 from typing import Any
-import time
 
-from calibration import Package, Change
-from constants import (
-    XCP_CMD_CONNECT, XCP_CMD_DISCONNECT, XCP_CMD_GET_STATUS,
-    XCP_CMD_GET_COMM_MODE_INFO, XCP_CMD_GET_ID, XCP_CMD_UPLOAD,
-    XCP_CMD_DOWNLOAD, XCP_CMD_SHORT_UPLOAD, XCP_CMD_SHORT_DOWNLOAD,
-    XCP_CMD_SET_CAL_PAGE, XCP_CMD_GET_CAL_PAGE, XCP_CMD_CLEAR_DAQ_LIST,
-    XCP_CMD_ALLOC_DAQ, XCP_CMD_ALLOC_ODT, XCP_CMD_ALLOC_ODT_ENTRY,
-    XCP_CMD_START_STOP_DAQ, XCP_CMD_GET_DAQ_CLOCK, XCP_CMD_UNLOCK,
+from .calibration import Package, Change
+from .constants import (
+    XCP_CMD_CONNECT,
+    XCP_CMD_DISCONNECT,
+    XCP_CMD_GET_STATUS,
+    XCP_CMD_GET_COMM_MODE_INFO,
+    XCP_CMD_GET_ID,
+    XCP_CMD_UPLOAD,
+    XCP_CMD_DOWNLOAD,
+    XCP_CMD_SHORT_UPLOAD,
+    XCP_CMD_SHORT_DOWNLOAD,
+    XCP_CMD_SET_CAL_PAGE,
+    XCP_CMD_GET_CAL_PAGE,
+    XCP_CMD_CLEAR_DAQ_LIST,
+    XCP_CMD_ALLOC_DAQ,
+    XCP_CMD_ALLOC_ODT,
+    XCP_CMD_ALLOC_ODT_ENTRY,
+    XCP_CMD_START_STOP_DAQ,
+    XCP_CMD_GET_DAQ_CLOCK,
+    XCP_CMD_UNLOCK,
     XCP_CMD_BUILD_CHECKSUM,
-    XCP_OK, XCP_ERR_ACCESS_LOCKED, XCP_ERR_ACCESS_DENIED,
-    XCP_ERR_PAGE_NOT_VALID, datatype_info,
+    XCP_OK,
+    XCP_ERR_ACCESS_LOCKED,
+    XCP_ERR_ACCESS_DENIED,
+    XCP_ERR_PAGE_NOT_VALID,
+    datatype_info,
 )
-from transport import (Transport, VirtualTransport, PyxcpTransport,
-                       SocketCanTransport, crc16_ccitt)
+from .exceptions import SafetyError, XcpError, TransportError
+from .transport import Transport, VirtualTransport, crc16_ccitt
 
 
 @dataclass
@@ -47,7 +61,7 @@ class Characteristic:
     max: float
     unit: str | None = None
     asil: str = "QM"
-    address_extension: int = 0  # XCP address extension byte
+    address_extension: int = 0
 
 
 @dataclass
@@ -69,18 +83,28 @@ class ConnectionInfo:
 @dataclass
 class RecoveryResult:
     ok: bool
-    action: str  # snapshot | rollback | skipped
+    action: str
     detail: str
     package_version: str
 
 
+_DTYPE_FORMATS: dict[str, tuple[str, int]] = {
+    "U8": ("B", 1), "U16": (">H", 2), "U32": (">I", 4), "U64": (">Q", 8),
+    "I8": ("b", 1), "I16": (">h", 2), "I32": (">i", 4), "I64": (">q", 8),
+    "F32": (">f", 4), "F64": (">d", 8),
+    "UBYTE": ("B", 1), "SBYTE": ("b", 1),
+    "A_UINT8": ("B", 1), "A_UINT16": (">H", 2), "A_UINT32": (">I", 4),
+    "A_INT8": ("b", 1), "A_INT16": (">h", 2), "A_INT32": (">i", 4),
+    "A_FLOAT32": (">f", 4), "A_FLOAT64": (">d", 8),
+}
+
+
 def _struct_for(datatype: str) -> Struct | None:
-    info = datatype_info(datatype)
+    info = _DTYPE_FORMATS.get(datatype.upper())
     if info is None:
         return None
-    fmt, size, _signed, _lo, _hi = info
     try:
-        return Struct(fmt)
+        return Struct(info[0])
     except StructError:
         return None
 
@@ -89,14 +113,22 @@ def _encode(datatype: str, value: float) -> bytes:
     st = _struct_for(datatype)
     if st is None:
         return b""
-    info = datatype_info(datatype)
-    _fmt, _size, _signed, lo, hi = info
-    if not (lo <= value <= hi):
+    info = _DTYPE_FORMATS.get(datatype.upper())
+    if info is None:
         return b""
+    _fmt, _size = info[0], info[1]
+    if not _signed(datatype) and _fmt in (">H", ">I", ">Q"):
+        value = int(value)
+    elif _signed(datatype) and _fmt in (">h", ">i", ">q"):
+        value = int(value)
     try:
         return st.pack(value)
     except (StructError, OverflowError, ValueError):
         return b""
+
+
+def _signed(datatype: str) -> bool:
+    return datatype.upper() in ("I8", "I16", "I32", "I64", "SBYTE", "A_INT8", "A_INT16", "A_INT32")
 
 
 def _decode(datatype: str, raw: bytes) -> float | None:
@@ -109,37 +141,6 @@ def _decode(datatype: str, raw: bytes) -> float | None:
         return None
 
 
-def _run_with_timeout(func, args=(), kwargs=None, timeout: float = 5.0):
-    """Run ``func(*args, **kwargs)`` in a thread with a hard timeout.
-
-    Returns the result on success, or raises ``TimeoutError`` if the
-    operation does not complete within ``timeout`` seconds. This prevents
-    pyxcp's blocking socket calls (connect / upload / download) from hanging
-    the demo indefinitely when an XCP ECU does not respond.
-    """
-    kwargs = kwargs or {}
-    result_holder: list[Any] = []
-    exc_holder: list[BaseException] = []
-
-    def _target() -> None:
-        try:
-            result_holder.append(func(*args, **kwargs))
-        except BaseException as exc:  # noqa: BLE001
-            exc_holder.append(exc)
-
-    thread = Thread(target=_target, daemon=True)
-    thread.start()
-    thread.join(timeout)
-    if thread.is_alive():
-        raise TimeoutError(
-            f"Operation {func.__name__} did not complete within {timeout}s "
-            "(ECU may not be responding)."
-        )
-    if exc_holder:
-        raise exc_holder[0]
-    return result_holder[0] if result_holder else None
-
-
 class XcpClient:
     """ASAM XCP master client over any Transport."""
 
@@ -149,32 +150,15 @@ class XcpClient:
         a2l_path: str | None = None,
         seed_key_provider: Any | None = None,
     ):
-        # Offline-safe default: virtual transport, no calibration support.
         self.transport: Transport = transport or VirtualTransport()
         self.a2l_path = a2l_path or ""
-        # seed_key_provider: callable(seed_bytes) -> key_bytes, ECU-specific.
         self.seed_key_provider = seed_key_provider
         self.info = ConnectionInfo(a2l_path=self.a2l_path)
         self._chars: dict[str, Characteristic] = {}
         self._session_id: str | None = None
 
-    # -- connection / identification --------------------------------------
-
     def connect(self, timeout: float = 5.0) -> ConnectionInfo:
-        """Connect to the ECU transport with a hard timeout."""
-        try:
-            ok = _run_with_timeout(
-                self.transport.connect, timeout=timeout
-            )
-        except TimeoutError as exc:
-            self.info.connected = False
-            self.info.error = str(exc)
-            return self.info
-        except Exception as exc:  # noqa: BLE001
-            self.info.connected = False
-            self.info.error = str(exc)
-            return self.info
-
+        ok = self.transport.connect(timeout=timeout)
         self.info.connected = bool(ok)
         self.info.interface = getattr(self.transport, "interface", "")
         self.info.channel = getattr(self.transport, "channel", "")
@@ -182,10 +166,7 @@ class XcpClient:
         self.info.comm_mode = self.transport.comm_mode()
         self.info.supports_calibration = self.transport.supports_calibration()
         self.info.error = self.transport.info.get("error")
-        self._session_id = (
-            f"xcp-{self.info.channel}"
-            if self.info.connected else None
-        )
+        self._session_id = f"xcp-{self.info.channel}" if self.info.connected else None
         return self.info
 
     def disconnect(self) -> None:
@@ -198,7 +179,6 @@ class XcpClient:
         self._session_id = None
 
     def get_id(self) -> dict[str, Any] | None:
-        """XCP GET_ID / UDS-equivalent ECU identification (read-only)."""
         if not self.info.connected:
             return None
         master = getattr(self.transport, "_master", None)
@@ -212,17 +192,7 @@ class XcpClient:
             pass
         return dict(self.info.server_id) or None
 
-    # -- security / authorization (seed & key) ---------------------------
-
     def unlock(self, resource: int = 0x00, seed: bytes | None = None) -> bool:
-        """XCP UNLOCK (security access).
-
-        The ECU's seed/key algorithm is proprietary. This client never guesses
-        a key. If a ``seed_key_provider`` callable was supplied and the ECU
-        issued a seed, it is used; otherwise unlock reports locked and the
-        caller must obtain the key through the ECU's documented channel
-        (e.g. UDS 0x27 Security Access via the OEM).
-        """
         if not self.info.connected:
             return False
         master = getattr(self.transport, "_master", None)
@@ -233,13 +203,11 @@ class XcpClient:
             if fn is None:
                 return False
             if seed is None:
-                # Request seed from ECU.
                 try:
                     seed = fn(resource)
                 except Exception:
                     return False
             if not seed or self.seed_key_provider is None:
-                # No key material available -> remain locked.
                 return False
             key = self.seed_key_provider(seed)
             send_key = getattr(master, "unlock", None)
@@ -250,10 +218,7 @@ class XcpClient:
         except Exception:
             return False
 
-    # -- calibration discovery --------------------------------------------
-
     def discover(self) -> list[Characteristic]:
-        """Parse A2L for calibration characteristics (read-only)."""
         chars: list[Characteristic] = []
         path = self.a2l_path
         if not path:
@@ -262,7 +227,6 @@ class XcpClient:
             return chars
         try:
             import re
-
             with open(path) as f:
                 text = f.read()
             for m in re.finditer(
@@ -282,15 +246,13 @@ class XcpClient:
                 )
                 chars.append(char)
         except (OSError, ValueError):
-            pass  # best-effort
+            pass
         self.info.characteristics = chars
         self._chars = {c.name: c for c in chars}
         return chars
 
     def characteristics(self) -> dict[str, Characteristic]:
         return dict(self._chars)
-
-    # -- calibration page management -------------------------------------
 
     def get_cal_page(self) -> int | None:
         if not self.info.connected:
@@ -299,8 +261,7 @@ class XcpClient:
         if master is None:
             return None
         try:
-            fn = getattr(master, "getCalPage", None) or getattr(
-                master, "get_cal_page", None)
+            fn = getattr(master, "getCalPage", None) or getattr(master, "get_cal_page", None)
             if fn is not None:
                 page = fn()
                 if isinstance(page, int):
@@ -311,15 +272,13 @@ class XcpClient:
         return self.info.calibration_page
 
     def set_cal_page(self, page: int) -> bool:
-        """Switch calibration page (ASAM XCP SET_CAL_PAGE). Explicit only."""
         if not self.info.connected:
             return False
         master = getattr(self.transport, "_master", None)
         if master is None:
             return False
         try:
-            fn = getattr(master, "setCalPage", None) or getattr(
-                master, "set_cal_page", None)
+            fn = getattr(master, "setCalPage", None) or getattr(master, "set_cal_page", None)
             if fn is None:
                 return False
             fn(page)
@@ -328,10 +287,7 @@ class XcpClient:
         except Exception:
             return False
 
-    # -- upload / download (read / guarded write) ------------------------
-
     def read(self, name: str, timeout: float = 5.0) -> float | None:
-        """Read a calibration characteristic. None on any failure (safe fallback)."""
         char = self._chars.get(name)
         if char is None:
             return None
@@ -343,22 +299,15 @@ class XcpClient:
             return None
         return _decode(char.datatype, raw)
 
-    def write(self, name: str, value: Any, authorized: bool = False,
-              timeout: float = 5.0) -> bool:
-        """Hot-calibration write.
-
-        Requires ALL of: connected + supports_calibration + authorized +
-        discovered characteristic within declared min/max. Verified by
-        readback; returns False on transport failure, raises only on
-        safety-gate violation.
-        """
+    def write(self, name: str, value: Any, authorized: bool = False, timeout: float = 5.0) -> bool:
         if not self.info.connected:
-            raise RuntimeError("Not connected to an ECU.")
+            raise SafetyError("Not connected to an ECU.")
         if not self.info.supports_calibration:
-            raise RuntimeError(
-                "ECU does not report calibration support; live calibration write refused.")
+            raise SafetyError(
+                "ECU does not report calibration support; live calibration write refused."
+            )
         if not authorized:
-            raise RuntimeError("Authorization required for live calibration write.")
+            raise SafetyError("Authorization required for live calibration write.")
 
         char = self._chars.get(name)
         if char is None:
@@ -371,23 +320,20 @@ class XcpClient:
 
         if not (char.min <= num <= char.max):
             raise ValueError(
-                f"Value {num} outside safe bounds [{char.min}, {char.max}] for {name}.")
+                f"Value {num} outside safe bounds [{char.min}, {char.max}] for {name}."
+            )
 
         payload = _encode(char.datatype, num)
         if not payload:
             return False
 
-        # Write then verify by readback.
         ok = self.transport.write_raw(char.address, payload, timeout=timeout)
         if not ok:
             return False
         readback = self.read(name, timeout=timeout)
         if readback is None or abs(readback - num) > 1e-6:
-            # Verification failed: do not silently leave a partial write.
             return False
         return True
-
-    # -- DAQ (measurement) ------------------------------------------------
 
     def start_daq(self, daq_list: int = 0) -> bool:
         if not self.info.connected:
@@ -399,7 +345,7 @@ class XcpClient:
             fn = getattr(master, "startStopDaqList", None)
             if fn is None:
                 return False
-            fn(daq_list, 1)  # start
+            fn(daq_list, 1)
             return True
         except Exception:
             return False
@@ -414,7 +360,7 @@ class XcpClient:
             fn = getattr(master, "startStopDaqList", None)
             if fn is None:
                 return False
-            fn(daq_list, 0)  # stop
+            fn(daq_list, 0)
             return True
         except Exception:
             return False
@@ -441,12 +387,12 @@ class RecoveryManager:
         self.xcp = xcp
         self._snapshots: dict[str, Package] = {}
 
-    def snapshot(self, package: Package,
-                 current_values: dict[str, float]) -> RecoveryResult:
+    def snapshot(self, package: Package, current_values: dict[str, float]) -> RecoveryResult:
         package.snapshot(current_values)
         self._snapshots[package.version] = package
         return RecoveryResult(
-            ok=True, action="snapshot",
+            ok=True,
+            action="snapshot",
             detail=f"Baseline snapshot recorded for version {package.version}.",
             package_version=package.version,
         )
@@ -456,21 +402,21 @@ class RecoveryManager:
         baseline = snap.baseline_snapshot
         if not baseline:
             return RecoveryResult(
-                ok=False, action="rollback",
+                ok=False,
+                action="rollback",
                 detail="No baseline snapshot available; cannot roll back.",
                 package_version=package.version,
             )
 
-        if (self.xcp is not None and self.xcp.info.connected
-                and self.xcp.info.supports_calibration and authorized):
+        if self.xcp is not None and self.xcp.info.connected \
+                and self.xcp.info.supports_calibration and authorized:
             applied = 0
             failed: list[str] = []
             for ch in snap.changes:
                 if ch.parameter not in baseline:
                     continue
                 try:
-                    ok = self.xcp.write(ch.parameter, baseline[ch.parameter],
-                                        authorized=True)
+                    ok = self.xcp.write(ch.parameter, baseline[ch.parameter], authorized=True)
                     if ok:
                         applied += 1
                     else:
@@ -478,87 +424,60 @@ class RecoveryManager:
                 except Exception:
                     failed.append(ch.parameter)
             snap.mark_rolled_back()
-            detail = (
-                f"Restored {applied}/{len(snap.changes)} baseline values via XCP "
-                f"(write-verify)."
-            )
+            detail = f"Restored {applied}/{len(snap.changes)} baseline values via XCP (write-verify)."
             if failed:
                 detail += f" Failed/unchanged: {', '.join(failed)}."
             return RecoveryResult(
-                ok=len(failed) == 0, action="rollback",
-                detail=detail, package_version=package.version,
+                ok=len(failed) == 0,
+                action="rollback",
+                detail=detail,
+                package_version=package.version,
             )
 
-        # Fallback: record rollback intent; operator restores via the ECU's
-        # documented recovery procedure (reload last known-good calibration
-        # page / ECU reset / flash restore).
         snap.mark_rolled_back()
         return RecoveryResult(
-            ok=True, action="rollback",
-            detail=("Calibration write not available/unauthorized. "
-                    "Rollback recorded; restore baseline values manually using "
-                    "the ECU's documented recovery procedure."),
+            ok=True,
+            action="rollback",
+            detail=(
+                "Calibration write not available/unauthorized. "
+                "Rollback recorded; restore baseline values manually using "
+                "the ECU's documented recovery procedure."
+            ),
             package_version=package.version,
         )
 
 
-# ========================================================================
-# Convenience helpers — connect to XCPlite hello_xcp / EcuBus-Pro
-# ========================================================================
-
-def connect_virtual_xcp_ecu(host: str = "localhost", port: int = 5555,
-                            a2l_path: str = "XCPlite/hello_xcp_V2.3.a2l"
-                            ) -> XcpClient:
-    """Connect Member 3 to the XCPlite ``hello_xcp`` virtual XCP server.
-
-    ``hello_xcp`` runs XCP-on-Ethernet (UDP) on port 5555 by default and
-    exposes calibration characteristics:
-      params.counter_max (U16, 0..65535)
-      params.delay_us    (U32, 0..500000)
-      params.flow_rate   (F32, 0..2)
-
-    Steps before calling this:
-      1. Build:  cd XCPlite && ./build.sh examples
-      2. Run:    ./build/hello_xcp &        (in a background terminal)
-      3. Confirm it prints "XCP server started" / listens on UDP 5555.
-
-    Returns a connected XcpClient. Calibration writes remain gated behind
-    Member 4 authorization and supports_calibration — this helper only
-    establishes the transport.
-    """
+def connect_virtual_xcp_ecu(
+    host: str = "localhost",
+    port: int = 5555,
+    a2l_path: str = "XCPlite/hello_xcp_V2.3.a2l",
+) -> XcpClient:
+    from .transport import PyxcpTransport
     client = XcpClient(
         transport=PyxcpTransport(channel=f"{host}:{port}", interface="eth"),
         a2l_path=a2l_path,
     )
     info = client.connect()
     if not info.connected:
-        raise RuntimeError(
-            f"Could not connect to XCP server at {host}:{port}: {info.error}"
-        )
+        raise XcpError(f"Could not connect to XCP server at {host}:{port}: {info.error}")
     client.discover()
     return client
 
 
 def observe_can_bus(channel: str = "vcan0") -> SocketCanTransport:
-    """Observe a live CAN bus read-only (e.g. traffic from EcuBus-Pro simulate).
-
-    EcuBus-Pro on Linux exposes the ``simulate`` and ``slcan`` CAN vendors.
-    Point EcuBus-Pro at ``vcan0`` (SocketCAN), then this transport reads frames
-    for discovery/monitoring. No calibration writes are possible here — use the
-    XCP client above for calibration.
-
-    Steps before calling this:
-      1. sudo ip link add vcan0 type vcan && sudo ip link set vcan0 up
-      2. Start EcuBus-Pro, select the ``simulate`` vendor on vcan0, begin logging.
-      3. Call this transport to read frames.
-
-    Returns a connected SocketCanTransport (read-only).
-    """
+    from .transport import SocketCanTransport
     transport = SocketCanTransport(channel=channel)
     if not transport.connect():
-        raise RuntimeError(
-            f"Could not open SocketCAN channel '{channel}'. "
-            "Ensure python-can is installed and the interface is up."
-        )
+        raise TransportError(f"Could not open SocketCAN channel '{channel}'.")
     return transport
 
+
+__all__ = [
+    "Characteristic",
+    "ConnectionInfo",
+    "RecoveryResult",
+    "XcpClient",
+    "RecoveryManager",
+    "connect_virtual_xcp_ecu",
+    "observe_can_bus",
+]

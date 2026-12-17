@@ -1,13 +1,5 @@
 """Member 3 — automotive protocol constants.
 
-SAFETY NOTICE (live automobiles):
-  This module defines protocol constants only. It does NOT authorize any live
-  ECU write. Before applying calibration to a road-going vehicle you must:
-  * validate every constant against the target ECU's A2L / service docs,
-  * obtain Member 4 authorization and documented security-access (seed/key),
-  * enforce hard safety limits and rate-of-change limits,
-  * implement readback verification and a tested rollback/recovery procedure.
-
 Reference standards:
   ASAM XCP (calibration/measurement protocol, XCP-on-CAN / XCP-on-Ethernet)
   ASAM MCD-2 MC / A2L (calibration description file format)
@@ -18,7 +10,7 @@ Reference standards:
 from __future__ import annotations
 
 # ----------------------------------------------------------------------
-# ASAM XCP command IDs (CTO / command byte)
+# ASAM XCP command IDs
 # ----------------------------------------------------------------------
 XCP_CMD_CONNECT            = 0xFF
 XCP_CMD_DISCONNECT         = 0xFE
@@ -37,8 +29,8 @@ XCP_CMD_ALLOC_ODT          = 0xC5
 XCP_CMD_ALLOC_ODT_ENTRY    = 0xC6
 XCP_CMD_START_STOP_DAQ     = 0xCA
 XCP_CMD_GET_DAQ_CLOCK      = 0xC0
-XCP_CMD_UNLOCK             = 0xF6          # seed/key (security access)
-XCP_CMD_SERVICE_REQUEST    = 0xFF          # vendor-specific service request
+XCP_CMD_UNLOCK             = 0xF6
+XCP_CMD_SERVICE_REQUEST    = 0xFF
 XCP_CMD_BUILD_CHECKSUM     = 0xFA
 
 # ----------------------------------------------------------------------
@@ -58,7 +50,7 @@ XCP_ERR_PARAMETER      = 0x31
 XCP_ERR_CRC            = 0x41
 
 # ----------------------------------------------------------------------
-# ISO 14229 UDS service IDs (relevant to calibration/recovery)
+# ISO 14229 UDS service IDs
 # ----------------------------------------------------------------------
 UDS_DIAG_SESSION_CONTROL          = 0x10
 UDS_ECU_RESET                     = 0x11
@@ -81,13 +73,12 @@ ASIL_A = "ASIL_A"
 ASIL_B = "ASIL_B"
 ASIL_C = "ASIL_C"
 ASIL_D = "ASIL_D"
-QM     = "QM"  # Quality Management (no safety requirement)
+QM     = "QM"
 
 SAFETY_CLASSES = {ASIL_A, ASIL_B, ASIL_C, ASIL_D, QM}
 
 # ----------------------------------------------------------------------
 # A2L datatype -> (struct format, size, signed, min, max)
-# Big-endian / MSB_LAST per ASAP2 default unless A2L states otherwise.
 # ----------------------------------------------------------------------
 from struct import Struct as _Struct
 
@@ -114,3 +105,21 @@ _DTYPE_TABLE: dict[str, tuple[str, int, bool, float, float]] = {
 
 def datatype_info(datatype: str) -> tuple[str, int, bool, float, float] | None:
     return _DTYPE_TABLE.get(datatype.upper())
+
+__all__ = [
+    "XCP_CMD_CONNECT", "XCP_CMD_DISCONNECT", "XCP_CMD_GET_STATUS",
+    "XCP_CMD_GET_COMM_MODE_INFO", "XCP_CMD_GET_ID", "XCP_CMD_UPLOAD",
+    "XCP_CMD_DOWNLOAD", "XCP_CMD_SHORT_UPLOAD", "XCP_CMD_SHORT_DOWNLOAD",
+    "XCP_CMD_SET_CAL_PAGE", "XCP_CMD_GET_CAL_PAGE", "XCP_CMD_CLEAR_DAQ_LIST",
+    "XCP_CMD_ALLOC_DAQ", "XCP_CMD_ALLOC_ODT", "XCP_CMD_ALLOC_ODT_ENTRY",
+    "XCP_CMD_START_STOP_DAQ", "XCP_CMD_GET_DAQ_CLOCK", "XCP_CMD_UNLOCK",
+    "XCP_CMD_BUILD_CHECKSUM",
+    "XCP_OK", "XCP_ERR_ACCESS_LOCKED", "XCP_ERR_ACCESS_DENIED",
+    "XCP_ERR_PAGE_NOT_VALID", "datatype_info",
+    "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D", "QM", "SAFETY_CLASSES",
+    "UDS_DIAG_SESSION_CONTROL", "UDS_ECU_RESET", "UDS_SECURITY_ACCESS",
+    "UDS_COMMUNICATION_CONTROL", "UDS_REQUEST_DOWNLOAD", "UDS_REQUEST_UPLOAD",
+    "UDS_TRANSFER_DATA", "UDS_REQUEST_TRANSFER_EXIT", "UDS_ROUTINE_CONTROL",
+    "UDS_POSITIVE_RESPONSE_SID_OFFSET",
+    "UDS_SECURITY_ACCESS_REQUEST_SEED", "UDS_SECURITY_ACCESS_SEND_KEY",
+]

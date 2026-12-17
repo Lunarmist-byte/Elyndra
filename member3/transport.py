@@ -1,28 +1,25 @@
 """Member 3 transport layer — protocol-agnostic ECU bus abstraction.
 
-SAFETY NOTICE (live automobiles):
-  This module abstracts bus access only. It does NOT authorize any live ECU
-  write. Every transport degrades gracefully (connect/I/O failures return
-  safe defaults) and never assumes a write succeeded without readback
-  verification at the client layer.
+Defines a minimal transport interface so Member 3 works over any bus/protocol
+(XCP-over-CAN, XCP-over-Ethernet, SocketCAN, virtual/mock) without hard
+dependencies on any single library. Every concrete transport degrades
+gracefully: connect failures and I/O errors return safe defaults rather than
+crashing.
 
-Concrete transports:
-  VirtualTransport — in-memory ECU simulation (offline, always available)
-  PyxcpTransport   — XCP over CAN / Ethernet via pyxcp (when installed)
-  SocketCanTransport — raw SocketCAN read-only discovery (Linux; no writes)
+SAFETY NOTICE: This module abstracts bus access only. It does NOT authorize
+any live ECU write.
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from typing import Any
-import struct
 from threading import Thread
-import time
+import struct
 
 
 class TransportError(Exception):
-    """Unrecoverable transport misuse (e.g. write while closed)."""
+    """Raised for unrecoverable transport misuse."""
 
 
 def crc16_ccitt(data: bytes, init: int = 0xFFFF) -> int:
@@ -40,11 +37,9 @@ def crc16_ccitt(data: bytes, init: int = 0xFFFF) -> int:
 
 
 def _run_with_timeout(func, args=(), kwargs=None, timeout: float = 5.0):
-    """Run ``func(*args, **kwargs)`` in a thread with a hard timeout.
+    """Run func(*args, **kwargs) in a thread with a hard timeout.
 
-    Returns the result on success, or raises ``TimeoutError`` if the
-    operation does not complete within ``timeout`` seconds. This prevents
-    blocking socket calls from hanging the demo indefinitely when an ECU
+    Prevents blocking socket calls from hanging indefinitely when an ECU
     does not respond.
     """
     kwargs = kwargs or {}
@@ -54,7 +49,7 @@ def _run_with_timeout(func, args=(), kwargs=None, timeout: float = 5.0):
     def _target() -> None:
         try:
             result_holder.append(func(*args, **kwargs))
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:
             exc_holder.append(exc)
 
     thread = Thread(target=_target, daemon=True)
@@ -78,9 +73,8 @@ class Transport(ABC):
         self._connected = False
         self.info: dict[str, Any] = {}
 
-    # -- lifecycle ---------------------------------------------------------
     @abstractmethod
-    def connect(self) -> bool:
+    def connect(self, timeout: float = 5.0) -> bool:
         ...
 
     @abstractmethod
@@ -90,16 +84,14 @@ class Transport(ABC):
     def is_connected(self) -> bool:
         return self._connected
 
-    # -- raw I/O -----------------------------------------------------------
     @abstractmethod
-    def read_raw(self, address: int, size: int) -> bytes | None:
+    def read_raw(self, address: int, size: int, timeout: float = 5.0) -> bytes | None:
         ...
 
     @abstractmethod
-    def write_raw(self, address: int, data: bytes) -> bool:
+    def write_raw(self, address: int, data: bytes, timeout: float = 5.0) -> bool:
         ...
 
-    # -- capabilities ------------------------------------------------------
     def supports_calibration(self) -> bool:
         return bool(self.info.get("supports_calibration", False))
 
@@ -117,16 +109,11 @@ class Transport(ABC):
         self.disconnect()
 
 
-# ========================================================================
-# Virtual / mock transport — offline-safe default
-# ========================================================================
-
 class VirtualTransport(Transport):
     """In-memory ECU simulation. No hardware or libraries required.
 
-    Calibration support is opt-in (supports_calibration=True). All reads /
-    writes target a configurable address map. Useful for offline validation,
-    CI, and bench simulation before touching a live ECU.
+    Calibration support is opt-in. All reads/writes target a configurable
+    address map. Useful for offline validation, CI, and bench simulation.
     """
 
     def __init__(
@@ -146,7 +133,7 @@ class VirtualTransport(Transport):
             "comm_mode": comm_mode or {},
         }
 
-    def connect(self) -> bool:
+    def connect(self, timeout: float = 5.0) -> bool:
         self._connected = True
         return True
 
@@ -171,12 +158,8 @@ class VirtualTransport(Transport):
             return False
 
 
-# ========================================================================
-# pyxcp transport — XCP over CAN / Ethernet
-# ========================================================================
-
 class PyxcpTransport(Transport):
-    """XCP client transport backed by pyxcp (Master over Can / Eth).
+    """XCP client transport backed by pyxcp (Master over Can/Eth).
 
     Degrades gracefully if pyxcp is missing or the bus cannot be opened.
     """
@@ -191,7 +174,7 @@ class PyxcpTransport(Transport):
             "comm_mode": {},
         }
 
-    def connect(self) -> bool:
+    def connect(self, timeout: float = 5.0) -> bool:
         try:
             from pyxcp import Master  # type: ignore
         except ImportError:
@@ -200,31 +183,20 @@ class PyxcpTransport(Transport):
 
         try:
             if self.interface == "can":
-                from pyxcp import Can  # type: ignore
-
-                # pyxcp Can(config, policy=None, transport_layer_interface=...)
-                # Build a minimal config dict; concrete ECU settings (baud,
-                # CAN IDs) must come from the target's A2L / documentation.
-                transport = Can(config={})
+                transport_name = "can"
+                cfg = self._build_can_config()
             elif self.interface == "eth":
-                from pyxcp import Eth  # type: ignore
-                from pyxcp.config import Eth as EthConfig  # type: ignore
-
-                eth_cfg = EthConfig()
-                host, port = self.channel.split(":")
-                eth_cfg.host = host
-                eth_cfg.port = int(port)
-                eth_cfg.protocol = "UDP"
-                transport = Eth(config=eth_cfg)
+                transport_name = "eth"
+                cfg = self._build_eth_config(timeout)
             else:
                 self.info["error"] = f"unsupported interface {self.interface}"
                 return False
 
-            self._master = Master(transport=transport)
-            self._master.connect()
+            self._master = Master(transport_name=transport_name, config=cfg)
+            self._master.transport.connect()
+            _run_with_timeout(self._master.connect, timeout=timeout)
             self._connected = True
 
-            # Probe ECU identification / calibration support (best-effort).
             try:
                 sid = self._master.getSlaveID()
                 self.info["server_id"] = dict(sid) if sid else {}
@@ -235,9 +207,6 @@ class PyxcpTransport(Transport):
                 self.info["comm_mode"] = dict(cmi) if cmi else {}
             except Exception:
                 pass
-            # Hot calibration is never assumed. Default False. The caller or a
-            # higher safety layer sets supports_calibration=True only after
-            # explicit ECU evidence (A2L + GET_COMM_MODE_INFO).
             self.info["supports_calibration"] = bool(
                 self.info.get("supports_calibration", False)
             )
@@ -247,6 +216,62 @@ class PyxcpTransport(Transport):
             self._master = None
             self.info["error"] = str(exc)
             return False
+
+    def _build_can_config(self) -> Any:
+        from types import SimpleNamespace
+
+        cfg = SimpleNamespace()
+        cfg.can = SimpleNamespace()
+        cfg.can.can_id_master = 1
+        cfg.can.can_id_slave = 2
+        cfg.can.interface = "MockCanInterface"
+        cfg.can.channel = self.channel or "vcan0"
+        cfg.can.use_default_listener = False
+        cfg.can.fd = False
+        cfg.can.max_dlc_required = False
+        cfg.can.padding_value = 0
+        cfg.can.timeout = 1.0
+        cfg.create_daq_timestamps = False
+        cfg.alignment = 1
+        cfg.general = SimpleNamespace()
+        cfg.general.disable_error_handling = False
+        cfg.general.stim_support = False
+        cfg.transport = cfg
+        return cfg
+
+    def _build_eth_config(self, timeout: float) -> Any:
+        from types import SimpleNamespace
+
+        host, port = self.channel.split(":")
+        eth_cfg = SimpleNamespace()
+        eth_cfg.host = host
+        eth_cfg.port = int(port)
+        eth_cfg.protocol = "UDP"
+        eth_cfg.ipv6 = False
+        eth_cfg.tcp_nodelay = False
+        eth_cfg.bind_to_address = ""
+        eth_cfg.bind_to_port = 0
+        eth_cfg.iocp_buffer_size = None
+        eth_cfg.iocp_receive_queue_depth = None
+        eth_cfg.ptp_timestamping = False
+
+        cfg = SimpleNamespace()
+        cfg.eth = eth_cfg
+        cfg.create_daq_timestamps = False
+        cfg.alignment = 1
+        cfg.timeout = timeout
+        cfg.general = SimpleNamespace()
+        cfg.general.disable_error_handling = False
+        cfg.general.stim_support = False
+        cfg.general.connect_retries = 3
+        cfg.general.seed_n_key_dll = None
+        cfg.general.seed_n_key_function = None
+        cfg.general.seed_n_key_dll_same_bit_width = False
+        cfg.general.checksum_dll = None
+        cfg.general.checksum_dll_same_bit_width = False
+        cfg.general.disconnect_response_optional = False
+        cfg.transport = cfg
+        return cfg
 
     def disconnect(self) -> None:
         if self._master is not None and self._connected:
@@ -265,12 +290,7 @@ class PyxcpTransport(Transport):
         if upload is None:
             return None
         try:
-            set_mta = getattr(self._master, "setMta", None)
-            if set_mta is not None:
-                set_mta(address)
-            return _run_with_timeout(
-                upload, args=(address, size), timeout=timeout
-            )
+            return _run_with_timeout(upload, args=(size, address), timeout=timeout)
         except Exception:
             return None
 
@@ -282,28 +302,14 @@ class PyxcpTransport(Transport):
         if download is None:
             return False
         try:
-            set_mta = getattr(self._master, "setMta", None)
-            if set_mta is not None:
-                set_mta(address)
-            _run_with_timeout(
-                download, args=(address, data), timeout=timeout
-            )
+            _run_with_timeout(download, args=(address, 0, data), timeout=timeout)
             return True
         except Exception:
             return False
 
 
-# ========================================================================
-# SocketCanTransport — raw SocketCAN read-only discovery (Linux)
-# ========================================================================
-
 class SocketCanTransport(Transport):
-    """Raw SocketCAN transport. Read-only discovery by default.
-
-    Full XCP-on-CAN framing is intentionally not implemented here; this
-    transport exists so Member 3 can observe a live CAN bus without assuming
-    write capability. Calibration support defaults to False.
-    """
+    """Raw SocketCAN transport. Read-only discovery by default."""
 
     def __init__(self, channel: str = "can0", **kwargs: Any):
         super().__init__(channel=channel, **kwargs)
@@ -315,10 +321,9 @@ class SocketCanTransport(Transport):
         }
         self._bus: Any = None
 
-    def connect(self) -> bool:
+    def connect(self, timeout: float = 5.0) -> bool:
         try:
-            import can  # type: ignore
-
+            import can
             self._bus = can.interface.Bus(channel=self.channel, bustype="socketcan")
         except ImportError:
             self.info["error"] = "python-can not installed"
@@ -340,9 +345,18 @@ class SocketCanTransport(Transport):
         self._bus = None
 
     def read_raw(self, address: int, size: int, timeout: float = 5.0) -> bytes | None:
-        # Read-only discovery: no targeted memory read on raw CAN.
         return None
 
     def write_raw(self, address: int, data: bytes, timeout: float = 5.0) -> bool:
-        # Never write on a raw SocketCAN transport (unsafe, unspecified).
         return False
+
+
+__all__ = [
+    "Transport",
+    "VirtualTransport",
+    "PyxcpTransport",
+    "SocketCanTransport",
+    "TransportError",
+    "crc16_ccitt",
+    "_run_with_timeout",
+]
