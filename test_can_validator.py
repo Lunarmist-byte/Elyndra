@@ -24,6 +24,7 @@ def main():
         print("CAN ID:", result["can_id"])
         print("Valid:", result["valid"])
         print("Issues:", result["issues"])
+        print("Warnings:", result["warnings"])
 
     print("\nValidation Summary")
     print("-" * 45)
@@ -33,12 +34,21 @@ def main():
     for key, value in summary.items():
         print(f"{key}: {value}")
 
+    # Structural validation checks
     assert summary["total_frames"] == 5
-    assert summary["valid_frames"] == 3
-    assert summary["invalid_frames"] == 2
+    assert summary["valid_frames"] == 5
+    assert summary["invalid_frames"] == 0
+
+    # Warning detection checks
     assert summary["duplicate_frames"] == 1
     assert summary["out_of_order_frames"] == 1
 
+    assert summary["warning_counts"]["Possible duplicate frame"] == 1
+    assert summary["warning_counts"]["Out-of-order timestamp"] == 1
+
+    print("\nStructural validation: PASSED")
+    print("Duplicate detection: PASSED")
+    print("Out-of-order detection: PASSED")
     print("\nCAN validator test PASSED!")
 
 

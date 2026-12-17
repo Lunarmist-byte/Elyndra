@@ -6,7 +6,6 @@ from can_pipeline import CANPipeline
 
 
 def main():
-
     print("\nELYNDRA - DOS DATASET PIPELINE TEST")
     print("=" * 50)
 
@@ -17,7 +16,7 @@ def main():
 
     reader = HCRLAttackReader(data_path)
 
-    # No output log: avoid creating another enormous CSV file.
+    # Disable output logging to avoid creating an enormous CSV file.
     pipeline = CANPipeline(
         dbc_path=None,
         log_path=None,
@@ -32,17 +31,20 @@ def main():
             print("Frames processed:", processed_count)
 
     print("\nPIPELINE SUMMARY")
-    print(pipeline.get_summary())
+    pipeline_summary = pipeline.statistics.get_summary()
 
-    print("\nREADER SUMMARY")
-    print(reader.get_summary())
+    for key, value in pipeline_summary.items():
+        print(f"{key}: {value}")
 
     print("\nFINAL RESULT")
     print("Frames processed:", processed_count)
     print("Output logging: Disabled")
 
-    print("\nDOS DATASET PIPELINE TEST COMPLETED!")
+    assert processed_count > 0, "No frames were processed"
+
+    print("\nDOS DATASET PIPELINE TEST PASSED!")
 
 
 if __name__ == "__main__":
     main()
+

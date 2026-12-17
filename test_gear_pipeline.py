@@ -1,5 +1,6 @@
 
 from pathlib import Path
+
 from hcrl_attack_reader import HCRLAttackReader
 from can_pipeline import CANPipeline
 
@@ -25,15 +26,18 @@ def main():
             print("Frames processed:", processed_count)
 
     print("\nPIPELINE SUMMARY")
-    print(pipeline.get_summary())
+    pipeline_summary = pipeline.statistics.get_summary()
 
-    print("\nREADER SUMMARY")
-    print(reader.get_summary())
+    for key, value in pipeline_summary.items():
+        print(f"{key}: {value}")
 
     print("\nFINAL RESULT")
     print("Frames processed:", processed_count)
+    print("Output logging: Disabled")
 
-    print("\nGEAR DATASET PIPELINE TEST COMPLETED!")
+    assert processed_count > 0, "No frames were processed"
+
+    print("\nGEAR DATASET PIPELINE TEST PASSED!")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,6 @@ from can_pipeline import CANPipeline
 
 
 def main():
-
     print("\nELYNDRA - NORMAL DATASET PIPELINE TEST")
     print("=" * 50)
 
@@ -31,20 +30,23 @@ def main():
             print("Frames processed:", processed_count)
 
     print("\nPIPELINE SUMMARY")
-    print(pipeline.get_summary())
+    pipeline_summary = pipeline.statistics.get_summary()
 
-    print("\nREADER SUMMARY")
-    print(reader.get_summary())
+    for key, value in pipeline_summary.items():
+        print(f"{key}: {value}")
 
     print("\nFINAL RESULT")
     print("Frames processed:", processed_count)
-    print(
-        "Output log exists:",
-        Path("logs/normal_pipeline_output.csv").exists()
-    )
 
-    print("\nNORMAL DATASET PIPELINE TEST COMPLETED!")
+    output_path = Path("logs/normal_pipeline_output.csv")
+    print("Output log exists:", output_path.exists())
+
+    assert processed_count > 0, "No frames were processed"
+    assert output_path.exists(), "Pipeline output log was not created"
+
+    print("\nNORMAL DATASET PIPELINE TEST PASSED!")
 
 
 if __name__ == "__main__":
     main()
+

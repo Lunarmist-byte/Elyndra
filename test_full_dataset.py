@@ -1,56 +1,50 @@
 
-from time import perf_counter
+from pathlib import Path
 
 from hcrl_reader import HCRLReader
 from can_pipeline import CANPipeline
 
 
 def main():
-    dataset_path = "data/normal_run_data.txt"
-
-    reader = HCRLReader(dataset_path)
-
-    pipeline = CANPipeline(
-        dbc_path=None,
-        log_path="logs/normal_pipeline_output.csv",
-    )
-
     print("\nELYNDRA - FULL HCRL DATASET TEST")
     print("=" * 50)
 
-    start_time = perf_counter()
+    data_path = Path("data/normal_run_data.txt")
 
-    processed = 0
+    if not data_path.exists():
+        raise FileNotFoundError(data_path)
 
-    # Process frames one at a time.
-    for record in pipeline.process_frames(reader.read_frames()):
-        processed += 1
+    reader = HCRLReader(data_path)
 
-        if processed % 100000 == 0:
-            print(f"Processed {processed:,} frames")
+    pipeline = CANPipeline(
+        dbc_path=None,
+        log_path=None,
+    )
 
-    elapsed = perf_counter() - start_time
+    processed_count = 0
+
+    for _ in pipeline.process_frames(reader.read_frames()):
+        processed_count += 1
+
+        if processed_count % 100000 == 0:
+            print("Processed", f"{processed_count:,}", "frames")
 
     print("\nDATASET PROCESSING SUMMARY")
     print("-" * 50)
 
-    summary = pipeline.get_summary()
+    summary = pipeline.statistics.get_summary()
 
-    for section, values in summary.items():
-        print(f"\n{section.upper()}")
+    for key, value in summary.items():
+        print(f"{key}: {value}")
 
-        for key, value in values.items():
-            print(f"{key}: {value}")
+    print("\nFINAL RESULT")
+    print("Frames processed:", f"{processed_count:,}")
+    print("Output logging: Disabled")
 
-    print("\nPERFORMANCE")
-    print("-" * 50)
-    print(f"Processing time: {elapsed:.2f} seconds")
-    print(f"Processed frames: {processed:,}")
+    assert processed_count > 0
+    assert summary["total_frames"] == processed_count
 
-    if elapsed > 0:
-        print(f"Processing throughput: {processed / elapsed:.2f} frames/sec")
-
-    print("\nFULL DATASET TEST COMPLETED!")
+    print("\nFULL HCRL DATASET TEST PASSED!")
 
 
 if __name__ == "__main__":
