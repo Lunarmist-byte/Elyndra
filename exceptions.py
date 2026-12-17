@@ -1,6 +1,7 @@
-"""Member 3 custom exceptions."""
+"""Member 3 - Custom exceptions.
 
-from __future__ import annotations
+Professional-grade exception hierarchy for ECU calibration.
+"""
 
 
 class Member3Error(Exception):
@@ -29,14 +30,3 @@ class RecoveryError(Member3Error):
 
 class ConfigurationError(Member3Error):
     """Raised for invalid configuration."""
-
-
-__all__ = [
-    "Member3Error",
-    "CalibrationError",
-    "SafetyError",
-    "TransportError",
-    "XcpError",
-    "RecoveryError",
-    "ConfigurationError",
-]

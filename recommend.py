@@ -1,7 +1,7 @@
-"""Member 3 calibration recommendation engine.
+"""Member 3 - Calibration recommendation engine.
 
 Turns a Member 2 fault diagnosis into bounded calibration candidates through a
-pluggable fault→candidate registry. Hardware / non-calibration faults are
+pluggable fault->candidate registry. Hardware / non-calibration faults are
 rejected outright.
 
 SAFETY NOTICE: This module recommends bounded calibration candidates only.
@@ -13,8 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .calibration import Change
-from .exceptions import CalibrationError
+from calibration import Change
+from exceptions import CalibrationError
 
 
 DEFAULT_MAP: dict[str, list[dict[str, Any]]] = {
@@ -247,7 +247,7 @@ class Recommendation:
 class Engine:
     """Recommend bounded calibration changes for a diagnosed fault.
 
-    The fault→candidate map is injectable; pass ``map_data`` to override or
+    The fault->candidate map is injectable; pass `map_data` to override or
     extend the default mappings without editing this file.
     """
 
@@ -362,10 +362,17 @@ class Engine:
         )
 
 
-__all__ = [
-    "Candidate",
-    "Recommendation",
-    "Engine",
-    "DEFAULT_MAP",
-    "HARDWARE_FAULTS",
-]
+def register_default_hardware_faults(eng: Engine) -> None:
+    """Register default hardware faults (sensor failure, wiring, etc.)."""
+    faults = [
+        "temperature_sensor_failure",
+        "speed_sensor_failure",
+        "maf_sensor_contamination",
+        "throttle_position_sensor_drift",
+        "compression_loss",
+        "open_circuit_sensor",
+        "wiring_fault",
+        "mechanical_fault",
+    ]
+    for f in faults:
+        eng.mark_hardware(f)

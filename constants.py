@@ -1,4 +1,4 @@
-"""Member 3 — automotive protocol constants.
+"""Member 3 - Automotive protocol constants.
 
 Reference standards:
   ASAM XCP (calibration/measurement protocol, XCP-on-CAN / XCP-on-Ethernet)
@@ -8,6 +8,8 @@ Reference standards:
 """
 
 from __future__ import annotations
+
+from struct import Struct as _Struct
 
 # ----------------------------------------------------------------------
 # ASAM XCP command IDs
@@ -79,9 +81,8 @@ SAFETY_CLASSES = {ASIL_A, ASIL_B, ASIL_C, ASIL_D, QM}
 
 # ----------------------------------------------------------------------
 # A2L datatype -> (struct format, size, signed, min, max)
+# Big-endian / MSB_LAST per ASAP2 default unless A2L states otherwise.
 # ----------------------------------------------------------------------
-from struct import Struct as _Struct
-
 _DTYPE_TABLE: dict[str, tuple[str, int, bool, float, float]] = {
     "UBYTE":  (">B", 1, False, 0, 255),
     "U16":    (">H", 2, False, 0, 65535),

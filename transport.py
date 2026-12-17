@@ -1,4 +1,4 @@
-"""Member 3 transport layer — protocol-agnostic ECU bus abstraction.
+"""Member 3 - Transport layer — protocol-agnostic ECU bus abstraction.
 
 Defines a minimal transport interface so Member 3 works over any bus/protocol
 (XCP-over-CAN, XCP-over-Ethernet, SocketCAN, virtual/mock) without hard
@@ -349,14 +349,3 @@ class SocketCanTransport(Transport):
 
     def write_raw(self, address: int, data: bytes, timeout: float = 5.0) -> bool:
         return False
-
-
-__all__ = [
-    "Transport",
-    "VirtualTransport",
-    "PyxcpTransport",
-    "SocketCanTransport",
-    "TransportError",
-    "crc16_ccitt",
-    "_run_with_timeout",
-]

@@ -1,4 +1,4 @@
-"""Member 3 XCP client + recovery — ASAM XCP / ISO 14229 UDS aligned.
+"""Member 3 - XCP client + recovery — ASAM XCP / ISO 14229 UDS aligned.
 
 Protocol-agnostic XCP master client over any Transport. Hot calibration
 (write) is gated behind four independent conditions:
@@ -21,35 +21,20 @@ from dataclasses import dataclass, field
 from struct import Struct, error as StructError
 from typing import Any
 
-from .calibration import Package, Change
-from .constants import (
-    XCP_CMD_CONNECT,
-    XCP_CMD_DISCONNECT,
-    XCP_CMD_GET_STATUS,
-    XCP_CMD_GET_COMM_MODE_INFO,
-    XCP_CMD_GET_ID,
-    XCP_CMD_UPLOAD,
-    XCP_CMD_DOWNLOAD,
-    XCP_CMD_SHORT_UPLOAD,
-    XCP_CMD_SHORT_DOWNLOAD,
-    XCP_CMD_SET_CAL_PAGE,
-    XCP_CMD_GET_CAL_PAGE,
-    XCP_CMD_CLEAR_DAQ_LIST,
-    XCP_CMD_ALLOC_DAQ,
-    XCP_CMD_ALLOC_ODT,
-    XCP_CMD_ALLOC_ODT_ENTRY,
-    XCP_CMD_START_STOP_DAQ,
-    XCP_CMD_GET_DAQ_CLOCK,
-    XCP_CMD_UNLOCK,
+from calibration import Package, Change
+from constants import (
+    XCP_CMD_CONNECT, XCP_CMD_DISCONNECT, XCP_CMD_GET_STATUS,
+    XCP_CMD_GET_COMM_MODE_INFO, XCP_CMD_GET_ID, XCP_CMD_UPLOAD,
+    XCP_CMD_DOWNLOAD, XCP_CMD_SHORT_UPLOAD, XCP_CMD_SHORT_DOWNLOAD,
+    XCP_CMD_SET_CAL_PAGE, XCP_CMD_GET_CAL_PAGE, XCP_CMD_CLEAR_DAQ_LIST,
+    XCP_CMD_ALLOC_DAQ, XCP_CMD_ALLOC_ODT, XCP_CMD_ALLOC_ODT_ENTRY,
+    XCP_CMD_START_STOP_DAQ, XCP_CMD_GET_DAQ_CLOCK, XCP_CMD_UNLOCK,
     XCP_CMD_BUILD_CHECKSUM,
-    XCP_OK,
-    XCP_ERR_ACCESS_LOCKED,
-    XCP_ERR_ACCESS_DENIED,
-    XCP_ERR_PAGE_NOT_VALID,
-    datatype_info,
+    XCP_OK, XCP_ERR_ACCESS_LOCKED, XCP_ERR_ACCESS_DENIED,
+    XCP_ERR_PAGE_NOT_VALID, datatype_info,
 )
-from .exceptions import SafetyError, XcpError, TransportError
-from .transport import Transport, VirtualTransport, crc16_ccitt
+from exceptions import SafetyError, XcpError
+from transport import Transport, VirtualTransport, crc16_ccitt
 
 
 @dataclass
@@ -452,7 +437,7 @@ def connect_virtual_xcp_ecu(
     port: int = 5555,
     a2l_path: str = "XCPlite/hello_xcp_V2.3.a2l",
 ) -> XcpClient:
-    from .transport import PyxcpTransport
+    from transport import PyxcpTransport
     client = XcpClient(
         transport=PyxcpTransport(channel=f"{host}:{port}", interface="eth"),
         a2l_path=a2l_path,
@@ -465,19 +450,8 @@ def connect_virtual_xcp_ecu(
 
 
 def observe_can_bus(channel: str = "vcan0") -> SocketCanTransport:
-    from .transport import SocketCanTransport
+    from transport import SocketCanTransport
     transport = SocketCanTransport(channel=channel)
     if not transport.connect():
         raise TransportError(f"Could not open SocketCAN channel '{channel}'.")
     return transport
-
-
-__all__ = [
-    "Characteristic",
-    "ConnectionInfo",
-    "RecoveryResult",
-    "XcpClient",
-    "RecoveryManager",
-    "connect_virtual_xcp_ecu",
-    "observe_can_bus",
-]

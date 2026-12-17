@@ -1,4 +1,4 @@
-"""Member 3 calibration data model.
+"""Member 3 - Calibration data model.
 
 Versioned calibration package with safety metadata, ASIL classification,
 mandatory baseline snapshot, and immutable rollback target.
@@ -15,17 +15,12 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from .exceptions import CalibrationError, SafetyError
+from exceptions import CalibrationError, SafetyError
 
 SAFETY_CLASSES = {"QM", "ASIL_A", "ASIL_B", "ASIL_C", "ASIL_D"}
 VALID_STATUSES = {"proposed", "approved", "rejected", "applied", "rolled_back"}
 VALID_ADJUSTMENT_TYPES = {
-    "shift",
-    "scale",
-    "target",
-    "offset",
-    "additive",
-    "reset",
+    "shift", "scale", "target", "offset", "additive", "reset",
 }
 
 
@@ -92,6 +87,10 @@ class Change(BaseModel):
                 f"for {self.parameter}"
             )
         return self
+
+    @property
+    def is_proposed(self) -> bool:
+        return self.status == "proposed" if hasattr(self, "status") else False
 
     def mark_applied(self, readback_ok: bool | None = None) -> None:
         self.applied_at = _now_iso()
@@ -218,13 +217,3 @@ def new_version(previous: str | None = None) -> str:
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-__all__ = [
-    "Change",
-    "Package",
-    "new_version",
-    "SAFETY_CLASSES",
-    "VALID_STATUSES",
-    "VALID_ADJUSTMENT_TYPES",
-]

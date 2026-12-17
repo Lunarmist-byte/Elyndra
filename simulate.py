@@ -1,4 +1,4 @@
-"""Member 3 offline calibration simulation.
+"""Member 3 - Offline calibration simulation.
 
 Applies candidate changes to a simulated measurement model and checks the
 validation criteria before/after. Models signal coupling so offline evaluation
@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .calibration import Package
+from calibration import Package
 
 
 @dataclass
@@ -123,6 +123,3 @@ class Simulator:
             side_effects=side_effects,
             reason="Offline simulation complete." if all_passed else "Some validation criteria not met.",
         )
-
-
-__all__ = ["Simulator", "Result", "_COUPLING"]
