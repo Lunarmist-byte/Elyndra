@@ -1,0 +1,7 @@
+# Elyndra - Member 1 runtime and development dependencies
+python-can>=4.6,<5
+cantools>=40,<50
+bitstruct>=8.0,<9
+numpy>=1.26
+pandas>=2.0
+pytest>=8.0

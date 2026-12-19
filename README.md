@@ -110,11 +110,14 @@ Place the downloaded dataset files inside the local `data/` directory.
 
 ## 5. Installation
 
-Install the required Python packages:
+Install the project dependencies:
 
 ```bash
-pip install python-can cantools bitstruct
+python -m pip install -r requirements.txt
 ```
+
+See `docs/GENERAL_CAN_INPUT.md` for supported CSV layouts, timestamp-unit
+configuration, payload representations, and input-format limitations.
 
 Verify the CAN libraries:
 
@@ -171,6 +174,8 @@ These benchmarks measure offline software processing performance. They do not es
 Member 1's implementation has completed the following verification stages:
 
 - CAN dataset reading and processing.
+- Configurable generic CSV ingestion for different column layouts and common
+  hexadecimal payload representations.
 - CAN frame validation.
 - DBC decoding infrastructure.
 - ECU profile integration.
@@ -179,7 +184,7 @@ Member 1's implementation has completed the following verification stages:
 - CAN message watchdog.
 - Virtual CAN integration tests.
 - Five-dataset performance benchmark.
-- Selected regression suite: 20 passed, 0 failed, 0 missing.
+- Selected regression suite: 20 passed, 0 failed, 0 missing in the previously run suite; four additional selected checks are now included.
 
 The current five-dataset benchmark processed 17,558,346 frames with an overall measured throughput of approximately 66,370.92 frames per second on the tested computer.
 

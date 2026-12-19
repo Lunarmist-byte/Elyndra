@@ -6,6 +6,10 @@ from pathlib import Path
 
 
 TEST_FILES = [
+    "test_can_logger.py",
+    "test_can_replay.py",
+    "test_csv_generalization.py",
+    "test_csv_payload_variants.py",
     "test_automatic_watchdog.py",
     "test_can_id_signal_monitor.py",
     "test_can_message_watchdog.py",

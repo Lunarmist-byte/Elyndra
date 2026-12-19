@@ -1,6 +1,7 @@
 
 import csv
 import math
+import re
 from pathlib import Path
 from typing import Iterator, Optional
 
@@ -90,14 +91,54 @@ class CSVReader(CANReader):
 
     @staticmethod
     def parse_payload(value: str) -> bytes:
-        value = value.strip()
+        """
+        Parse common hexadecimal CAN payload representations.
+
+        Accepted examples:
+        - "05 28 84 66"
+        - "05,28,84,66"
+        - "05:28:84:66"
+        - "05-28-84-66"
+        - "0x05 0x28 0x84 0x66"
+        - "05288466" (compact, two hex characters per byte)
+        - "0x05288466"
+
+        The payload is still validated as Classic CAN (0-8 bytes)
+        by the reader and CanFrame.
+        """
+        value = str(value).strip()
 
         if not value:
             return b""
 
-        parts = value.replace(",", " ").split()
+        normalized = re.sub(r"[,;:\\-]", " ", value)
+        parts = normalized.split()
+        byte_values = []
 
-        return bytes(int(part, 16) for part in parts)
+        for part in parts:
+            token = part.strip()
+
+            if token.lower().startswith("0x"):
+                token = token[2:]
+
+            if not token:
+                raise ValueError("Empty hexadecimal payload token")
+
+            if len(token) > 2:
+                if len(token) % 2:
+                    raise ValueError(
+                        "Compact hexadecimal payload must contain "
+                        "an even number of characters"
+                    )
+
+                byte_values.extend(
+                    int(token[index:index + 2], 16)
+                    for index in range(0, len(token), 2)
+                )
+            else:
+                byte_values.append(int(token, 16))
+
+        return bytes(byte_values)
 
     def _parse_byte_columns(self, row):
         values = []
