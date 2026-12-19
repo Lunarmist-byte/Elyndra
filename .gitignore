@@ -40,3 +40,6 @@ htmlcov/
 # --- Virtual environments ---
 .venv/
 venv/
+# --- Local backup files ---
+*backup*.py
+*Backup*.py
