@@ -18,28 +18,24 @@ build/
 htmlcov/
 
 # --- C / C++ ---
-# Object files and precompiled headers
 *.o
 *.obj
 *.ko
 *.gch
 *.pch
-
-# Libraries and executables
 *.a
 *.lib
 
 # --- Local CAN datasets ---
 /data/*
-!/data/.gitkeep
 
 # --- Generated CAN logs ---
 /logs/*
-!/logs/.gitkeep
 
 # --- Virtual environments ---
 .venv/
 venv/
+
 # --- Local backup files ---
 *backup*.py
 *Backup*.py

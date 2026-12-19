@@ -1,40 +1,27 @@
 
 from time import perf_counter
 from collections import Counter
+from pathlib import Path
+import sys
+
+# Locate the Elyndra project root.
+PROJECT_DIR = Path(__file__).resolve().parents[0].parent
+
+if str(PROJECT_DIR) not in sys.path:
+    sys.path.insert(0, str(PROJECT_DIR))
 
 from can_pipeline import CANPipeline
 from ecu_config_manager import ECUConfigManager
-
 from hcrl_reader import HCRLReader
 from hcrl_attack_reader import HCRLAttackReader
 
 
 DATASETS = [
-    {
-        "name": "Normal",
-        "path": "data/normal_run_data.txt",
-        "type": "normal"
-    },
-    {
-        "name": "DoS",
-        "path": "data/DoS_dataset.csv",
-        "type": "attack"
-    },
-    {
-        "name": "Fuzzy",
-        "path": "data/Fuzzy_dataset.csv",
-        "type": "attack"
-    },
-    {
-        "name": "RPM",
-        "path": "data/RPM_dataset.csv",
-        "type": "attack"
-    },
-    {
-        "name": "Gear",
-        "path": "data/gear_dataset.csv",
-        "type": "attack"
-    }
+    {"name": "Normal", "path": "normal_run_data.txt", "type": "normal"},
+    {"name": "DoS", "path": "DoS_dataset.csv", "type": "attack"},
+    {"name": "Fuzzy", "path": "Fuzzy_dataset.csv", "type": "attack"},
+    {"name": "RPM", "path": "RPM_dataset.csv", "type": "attack"},
+    {"name": "Gear", "path": "gear_dataset.csv", "type": "attack"}
 ]
 
 
@@ -58,7 +45,11 @@ def run_benchmark():
         print(f"\nProcessing: {dataset['name']}")
         print("-" * 50)
 
-        # Create a fresh pipeline for each independent dataset
+        data_path = PROJECT_DIR / "data" / dataset["path"]
+
+        if not data_path.exists():
+            raise FileNotFoundError(f"Dataset not found: {data_path}")
+
         pipeline = CANPipeline(
             dbc_path=None,
             log_path=None
@@ -70,19 +61,15 @@ def run_benchmark():
         )
 
         if dataset["type"] == "normal":
-            reader = HCRLReader(dataset["path"])
+            reader = HCRLReader(str(data_path))
         else:
-            reader = HCRLAttackReader(dataset["path"])
+            reader = HCRLAttackReader(str(data_path))
 
         warning_counts = Counter()
-
         start_time = perf_counter()
-
         processed = 0
 
-        for record in pipeline.process_frames(
-            reader.read_frames()
-        ):
+        for record in pipeline.process_frames(reader.read_frames()):
 
             processed += 1
 
@@ -154,7 +141,6 @@ def run_benchmark():
         print(f"{warning_type}: {count}")
 
     print(f"Total warnings: {sum(total_warning_counts.values())}")
-
     print("\nFIVE DATASET BENCHMARK COMPLETED!")
 
 
