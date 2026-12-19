@@ -1,6 +1,7 @@
 
 import subprocess
 import sys
+import os
 from pathlib import Path
 
 
@@ -29,19 +30,26 @@ TEST_FILES = [
 
 
 def main():
-
     project_dir = Path(__file__).resolve().parent
+    test_dir = project_dir / "tests"
 
     passed = []
     failed = []
     missing = []
 
+    env = os.environ.copy()
+    existing_pythonpath = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = (
+        str(project_dir)
+        if not existing_pythonpath
+        else str(project_dir) + os.pathsep + existing_pythonpath
+    )
+
     print("\nELYNDRA - MODULE 1 REGRESSION TEST RUNNER")
     print("=" * 65)
 
     for test_file in TEST_FILES:
-
-        test_path = project_dir / test_file
+        test_path = test_dir / test_file
 
         if not test_path.exists():
             missing.append(test_file)
@@ -55,6 +63,7 @@ def main():
             result = subprocess.run(
                 [sys.executable, str(test_path)],
                 cwd=project_dir,
+                env=env,
                 capture_output=True,
                 text=True,
                 timeout=120
