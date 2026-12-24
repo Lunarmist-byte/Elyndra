@@ -1,0 +1,1735 @@
+\makeatletter
+\expandafter\def\csname ver@sansmathaccent.sty\endcsname{9999/12/31}
+\makeatother
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\usefonttheme{professionalfonts}
+\usefonttheme[onlymath]{serif}
+
+\usepackage[OT1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multicol}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc, backgrounds}
+\usepackage{pgfgantt}
+
+% Numbered [1], [2], ... citations in the References slide instead of icons
+\setbeamertemplate{bibliography item}[text]
+
+% Column types for clean tables without Underfull \hbox warnings
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Unified TikZ styles matching pj1_2.pdf (light blue!10 boxes, rounded corners, thin black border)
+\tikzset{
+	pjbox/.style={
+		rectangle,
+		draw=black,
+		rounded corners=3pt,
+		fill=blue!10,
+		align=center,
+		font=\scriptsize
+	},
+	pjstore/.style={
+		rectangle,
+		draw=black,
+		fill=blue!5,
+		align=center,
+		font=\scriptsize
+	},
+	pjarrow/.style={
+		-Stealth,
+		thick,
+		draw=black
+	}
+}
+
+% Title Page Information (Exact match to pj1_2.pdf)
+\title[AI ECU Extension]{AI-Based Intelligent ECU Extension for\\Predictive Vehicle Diagnostics}
+\author[Group 04 (CCEA)]{%
+	\begin{tabular}{c c}
+		Aleesha M (PRP23CS006) & Amal S Kumar (PRP23CS007) \\
+		Ambili Ambaran S (PRP23CS009) & Aswin S Tushar (PRP23CS023)
+	\end{tabular}
+}
+\institute[]{
+	Department of Computer Science and Engineering \\
+	CAPE College of Engineering, Alappuzha \\[1em]
+	Guided by: Ms Deepa A B \\
+	Assistant Professor \\
+	Department of Computer Science and Engineering
+}
+\date{September 28, 2026}
+
+\begin{document}
+	
+	%----------------------------------------------------------------------------------------
+	% SLIDE 1: Title Page
+	%----------------------------------------------------------------------------------------
+	\begin{frame}
+		\titlepage
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% SLIDE 2: Contents
+	%----------------------------------------------------------------------------------------
+	\begin{frame}{Contents}
+		\tableofcontents
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 1: Abstract
+	%========================================================================================
+	\section{Abstract}
+	\begin{frame}{1. Abstract}
+		This project introduces an AI-based ECU extension that replaces traditional threshold-based diagnostics with Edge AI and real-time machine learning. By continuously monitoring multi-sensor telemetry, it detects subtle anomalies before they become visible faults, enabling predictive maintenance instead of reactive repair.
+		
+		\vspace{1em}
+		The architecture is also built to scale toward AI-driven ECU calibration, where reinforcement learning could dynamically fine-tune parameters like air-to-fuel ratio, boost pressure, and ignition timing. Together, these capabilities aim to make vehicle management more adaptive, reliable, and self-optimizing --- reducing downtime and improving overall engine performance.
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 2: Topic Selection
+	%========================================================================================
+	\section{Topic Selection}
+	\begin{frame}{Topic Selection}
+		\begin{itemize}
+			\setlength\itemsep{0.6em}
+			\item Traditional ECU calibration is costly and time-consuming (relies on physical dyno testing)
+			\item Turbocharger geometry is usually ignored, treated as fixed hardware
+			\item \textbf{Base Paper:} ``A Predictive Model for Turbocharged Engine Calibration Through DNN'' --- Chan et al., AICCC 2025 \cite{paper1}
+			\item \textbf{Idea:} Use DNN to predict engine performance (torque, fuel flow) from controls + turbine geometry
+			\item Use optimization (SHGO-SLSQP) to find best calibration settings
+			\item \textbf{Goal:} Faster, cheaper, more accurate engine calibration
+		\end{itemize}
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 3: Problem Statement
+	%========================================================================================
+	\section{Problem Statement}
+	\begin{frame}{2. Problem Statement}
+		\begin{block}{Core Problem}
+			Traditional ECUs use reactive, threshold-based diagnostics and static calibration maps, causing late fault detection and lacking any mechanism for real-time, user-driven engine tuning.
+		\end{block}
+		\vspace{0.8em}
+		\begin{itemize}
+			\setlength\itemsep{0.6em}
+			\item Faults are only flagged once a fixed threshold is crossed --- by then, damage may already be underway.
+			\item Static calibration maps cannot adapt to real-world operating conditions, wear, or component variation.
+		\end{itemize}
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 4: Research Gap
+	%========================================================================================
+	\section{Research Gap}
+	\begin{frame}{3. Research Gap}
+		\begin{itemize}
+			\setlength\itemsep{0.7em}
+			\item \textbf{Reactive Diagnostics:} Current DTCs fail to detect early microscopic anomalies.
+			\item \textbf{Cloud Reliance:} Lack of lightweight models for resource-constrained Edge ECUs.
+			\item \textbf{Simulation-Only RL:} Calibration tuning lacks safe, live ECU deployment frameworks.
+			\item \textbf{Fragmented Approaches:} Diagnostics and adaptive calibration are treated separately.
+			\item \textbf{Embedded Constraints:} Unclear trade-offs between model accuracy and real-time latency.
+		\end{itemize}
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 5: Literature Review (Consolidated Tables [6 per page] + 20 Detailed Papers)
+	%========================================================================================
+	\section{Literature Review}
+	
+	% --- Consolidated Literature Survey Table (Slide 1/4: Papers 1 to 6) ---
+	\begin{frame}{4. Literature Review -- Summary Table (Papers 1--6)}
+		\scriptsize
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.35}
+		\begin{tabularx}{\textwidth}{>{\bfseries}L{1.4cm} L{3.1cm} L{2.7cm} L{3.2cm} Y}
+			\toprule
+			\textbf{Paper} & \textbf{Title / Focus \& Venue} & \textbf{Algorithms Used} & \textbf{Key Results} & \textbf{Limitation / Gap} \\
+			\midrule
+			Paper 1 \cite{paper1} & Turbocharged Engine Calibration (ACM AICCC, 2025) & DNN, SHGO, SLSQP & $2.80\%$ torque MAE, $+41.36\%$ torque gain, $-33.90\%$ fuel drop & Offline optimization only; requires extensive dyno data \\
+			\midrule
+			Paper 2 \cite{paper2} & Dual-Fuel Engine Optimization (Processes MDPI, 2026) & CPO, NSWOA, Gaussian Process Regression & $R^{2}>0.98$ fit; reduced NOx emissions by $67.1\%$ & Static offline lookup; lacks dynamic real-time adaptation \\
+			\midrule
+			Paper 3 \cite{paper3} & Adaptive HEV Control (Zero: Jurnal Sains, 2025) & Extended Kalman Filter (EKF), Rule-based Control & $+8.2\%$ fuel efficiency on ARM Cortex-M MCU & Rule-based control lacks self-learning or fault diagnostics \\
+			\midrule
+			Paper 4 \cite{paper4} & System-Level AI Diagnostics (Energy Explor., 2026) & RNN, LSTM, CNN & $96.4\%$ accuracy in battery SOH degradation prediction & Heavy LSTM memory footprint; no calibration feedback \\
+			\midrule
+			Paper 5 \cite{paper5} & Combustion Instability Control (IJER, 2024) & DQN, PPO (Model-Free RL) & $-24\%$ cyclic variability; $+1.33\%$ thermal efficiency & Lacks hard safety boundaries; high compute requirement \\
+			\midrule
+			Paper 6 \cite{paper6} & Pre-Calibration via B\'ezier Surfaces (Applied Energy, 2025) & B\'ezier Surface Fitting, Nonlinear Least Squares & $-60\%$ manual calibration time; $R^{2}=0.9385$ & Maps remain static post-deployment; no diagnostics \\
+			\bottomrule
+		\end{tabularx}
+	\end{frame}
+	
+	% --- Consolidated Literature Survey Table (Slide 2/4: Papers 7 to 12) ---
+	\begin{frame}{4. Literature Review -- Summary Table (Papers 7--12)}
+		\scriptsize
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.35}
+		\begin{tabularx}{\textwidth}{>{\bfseries}L{1.4cm} L{3.1cm} L{2.7cm} L{3.2cm} Y}
+			\toprule
+			\textbf{Paper} & \textbf{Title / Focus \& Venue} & \textbf{Algorithms Used} & \textbf{Key Results} & \textbf{Limitation / Gap} \\
+			\midrule
+			Paper 7 \cite{paper7} & AI Powertrain Architectures (IEEE Access, 2026) & Random Forest, Lightweight GNN & Detected bus faults within $12\text{ ms}$ on CAN-FD & High central compute hardware cost; no actuator tuning \\
+			\midrule
+			Paper 8 \cite{paper8} & Safe RL for $\text{H}_2$ Dual-Fuel Engines (IFAC, 2025) & DDPG + Control Barrier Functions (CBF) & Zero constraint violations over $10,000$ transient cycles & High mathematical latency; excludes predictive diagnostics \\
+			\midrule
+			Paper 9 \cite{paper9} & Embedded RL with Simplified MPC (Procedia CS, 2025) & Actor-Critic RL, Explicit MPC & Sub-$5\text{ ms}$ execution loops on ARM Cortex-R5 & Complex hybrid validation; lacks sensor anomaly monitoring \\
+			\midrule
+			Paper 10 \cite{paper10} & On-Board RL with Safety Filters (arXiv, 2025) & Soft Actor-Critic (SAC), Projection Filters & $+11.4\%$ transient torque response; $100\%$ safe & Manual safety filter setup; no multi-sensor classification \\
+			\midrule
+			Paper 11 \cite{paper11} & Edge Multi-Sensor Fusion (IEEE TII, 2025) & CNN-1D, Temporal Conv. Networks (TCN) & $98.1\%$ diagnostic precision; $15\text{ ms}$ on Edge TPU & High specialized vibration sensor cost; no calibration loop \\
+			\midrule
+			Paper 12 \cite{paper12} & Light-Weight Transformers (SAE Int. J., 2025) & Compact ViT/Former, Model Pruning & $+4.2\%$ F1-score over LSTM with $40\%$ fewer parameters & Matrix multiplications strain MCUs; passive detection only \\
+			\bottomrule
+		\end{tabularx}
+	\end{frame}
+	
+	% --- Consolidated Literature Survey Table (Slide 3/4: Papers 13 to 18) ---
+	\begin{frame}{4. Literature Review -- Summary Table (Papers 13--18)}
+		\scriptsize
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.35}
+		\begin{tabularx}{\textwidth}{>{\bfseries}L{1.4cm} L{3.1cm} L{2.7cm} L{3.2cm} Y}
+			\toprule
+			\textbf{Paper} & \textbf{Title / Focus \& Venue} & \textbf{Algorithms Used} & \textbf{Key Results} & \textbf{Limitation / Gap} \\
+			\midrule
+			Paper 13 \cite{paper13} & PINNs for Thermal Tracking (MSSP, 2026) & Physics-Informed Neural Networks (PINN) & $-70\%$ training data needed; $<1.5^{\circ}\text{C}$ temp error & Training convergence difficulties; higher inference latency \\
+			\midrule
+			Paper 14 \cite{paper14} & Federated Fleet Diagnostics (IEEE TVT, 2025) & Federated Averaging (FedAvg), Diff. Privacy & $+18\%$ fleet fault classification with local privacy & Heavy wireless bandwidth usage and fleet sync complexity \\
+			\midrule
+			Paper 15 \cite{paper15} & CAN-Bus Anomaly Detection (Comp. \& Sec., 2025) & Deep Autoencoders, Isolation Forests & Detected $99.2\%$ of message injection/spoofing & High false alarm rate under novel driving; no remediation \\
+			\midrule
+			Paper 16 \cite{paper16} & Adaptive Knock Control via DRL (CEP, 2026) & Deep Deterministic Policy Gradient (DDPG) & $+3.5\%$ engine torque without knock increase & Severe engine damage risk on policy drift; high-freq sensor \\
+			\midrule
+			Paper 17 \cite{paper17} & Transfer Learning for Calibration (ESWA, 2025) & Domain Adaptation, ResNet-18 Backbone & Cut dataset collection for new variants by $75\%$ & Risk of negative transfer; requires offline fine-tuning \\
+			\midrule
+			Paper 18 \cite{paper18} & Edge TPUs for OBD-II Maintenance (MICPRO, 2025) & Post-Training INT8 Quantization, MobileNetV3 & $2.1\text{ ms}$ inference per frame under $1.5\text{ W}$ power & $2.3\%$ accuracy drop from quantization; lacks actuation \\
+			\bottomrule
+		\end{tabularx}
+	\end{frame}
+	
+	% --- Consolidated Literature Survey Table (Slide 4/4: Papers 19 to 20) ---
+	\begin{frame}{4. Literature Review -- Summary Table (Papers 19--20)}
+		\scriptsize
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.45}
+		\begin{tabularx}{\textwidth}{>{\bfseries}L{1.4cm} L{3.1cm} L{2.7cm} L{3.2cm} Y}
+			\toprule
+			\textbf{Paper} & \textbf{Title / Focus \& Venue} & \textbf{Algorithms Used} & \textbf{Key Results} & \textbf{Limitation / Gap} \\
+			\midrule
+			Paper 19 \cite{paper19} & Self-Supervised Sensor Learning (NCA, 2026) & 1D SimCLR, Masked Autoencoders & $+8.4\%$ over supervised baselines ($<5\%$ labels) & Requires massive raw telemetry and heavy offline pre-training \\
+			\midrule
+			Paper 20 \cite{paper20} & Digital Twin for Engine RUL (RESS, 2026) & Particle Filters, Hybrid Physics-ML Twins & Predicted bearing failure $50\text{ hrs}$ early ($92.5\%$ CI) & Requires cloud offloading; incapable of microsecond control \\
+			\bottomrule
+		\end{tabularx}
+		
+		
+	\end{frame}
+	
+	% --- Paper 1 ---
+	\begin{frame}{4. Literature Review -- Paper 1 \cite{paper1}}
+		\begin{block}{Turbocharged Engine Calibration via DNN}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Chan et al., ACM AICCC, 2025 \cite{paper1}
+				\item \textbf{Methodology:} Built DNN surrogate model for engine dynamics with SHGO-SLSQP optimization.
+				\item \textbf{Algorithms Used:} Deep Neural Networks (DNN), SHGO, SLSQP.
+				\item \textbf{Key Results:} High accuracy ($2.80\%$ torque MAE, $2.42\%$ fuel MAE); $+41.36\%$ torque gain, $-33.90\%$ fuel drop.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 1 (Analysis)}
+		\textbf{Turbocharged Engine Calibration via DNN (Chan et al., ACM 2025) \cite{paper1}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Highly accurate surrogate modeling with low Mean Absolute Error (MAE).
+				\item Combines global and local optimization techniques to avoid local minima.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Requires extensive, computationally expensive dynamometer training data.
+				\item Optimization runs offline without real-time, on-board Edge ECU execution.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 2 ---
+	\begin{frame}{4. Literature Review -- Paper 2 \cite{paper2}}
+		\begin{block}{Dual-Fuel Engine Optimization via Metaheuristics}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Huang et al., Processes (MDPI), 2026 \cite{paper2}
+				\item \textbf{Methodology:} Integrated metaheuristic optimization to balance emissions and power output in RCCI engines.
+				\item \textbf{Algorithms Used:} Crested Porcupine Optimization (CPO), NSWOA, Gaussian Process Regression.
+				\item \textbf{Key Results:} $R^{2}>0.98$ surrogate model fit; reduced NOx emissions by $67.1\%$ while maintaining thermal efficiency.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 2 (Analysis)}
+		\textbf{Dual-Fuel Engine Optimization (Huang et al., MDPI 2026) \cite{paper2}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Effective multi-objective trade-off between fuel efficiency and emissions.
+				\item Rapid convergence speed during offline surrogate tuning.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Static offline lookup implementation; lacks dynamic ECU adaptation.
+				\item Does not address real-time embedded hardware micro-latency.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 3 ---
+	\begin{frame}{4. Literature Review -- Paper 3 \cite{paper3}}
+		\begin{block}{Adaptive HEV Control via Embedded Gradient Estimation}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Lubis et al., Zero: Jurnal Sains, 2025 \cite{paper3}
+				\item \textbf{Methodology:} Real-time road gradient detection deployed on ARM Cortex-M microcontrollers to adapt powertrain torque splits.
+				\item \textbf{Algorithms Used:} Extended Kalman Filter (EKF), Rule-based Adaptive Control.
+				\item \textbf{Key Results:} Improved overall fuel efficiency by $8.2\%$ across hilly test trajectories.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 3 (Analysis)}
+		\textbf{Adaptive HEV Control (Lubis et al., Zero: Jurnal Sains 2025) \cite{paper3}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Successfully verified on real, resource-constrained automotive MCU hardware.
+				\item Minimal computational overhead with real-time execution guarantees.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Rule-based control lacks self-learning or long-term predictive capabilities.
+				\item Does not support predictive fault diagnostics or anomaly detection.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 4 ---
+	\begin{frame}{4. Literature Review -- Paper 4 \cite{paper4}}
+		\begin{block}{System-Level AI Diagnostics in Electric Mobility}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Mariprasath et al., Energy Exploration \& Exploitation, 2026 \cite{paper4}
+				\item \textbf{Methodology:} Evaluated deep learning architectures for battery degradation and powertrain anomaly tracking.
+				\item \textbf{Algorithms Used:} Recurrent Neural Networks (RNN), Long Short-Term Memory (LSTM), CNN.
+				\item \textbf{Key Results:} Achieved $96.4\%$ accuracy in predicting battery State-of-Health (SOH) degradation.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 4 (Analysis)}
+		\textbf{System-Level AI Diagnostics (Mariprasath et al., Energy Explor. 2026) \cite{paper4}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item High temporal accuracy in capturing long-term battery degradation trends.
+				\item Robust performance across noisy, multi-sensor telemetry streams.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Heavy LSTM memory footprint limits micro-second edge deployment.
+				\item Diagnostic focus only; does not perform active control or calibration feedback.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 5 ---
+	\begin{frame}{4. Literature Review -- Paper 5 \cite{paper5}}
+		\begin{block}{Reinforcement Learning for Combustion Instability Control}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Maldonado et al., Int. J. Engine Res., 2024 \cite{paper5}
+				\item \textbf{Methodology:} Closed-loop control of cyclic combustion variations in dilute spark-ignition engines using model-free RL.
+				\item \textbf{Algorithms Used:} Deep Q-Networks (DQN), Proximal Policy Optimization (PPO).
+				\item \textbf{Key Results:} Suppressed cyclic combustion variability by $24\%$ and boosted thermal efficiency by $+1.33\%$.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 5 (Analysis)}
+		\textbf{RL Combustion Instability Control (Maldonado et al., IJER 2024) \cite{paper5}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Direct real-time feedback adaptation without relying on complex engine physics models.
+				\item Demonstrates active suppression of unpredictable combustion misfires.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Lacks hard safety boundaries during exploratory RL training phases.
+				\item Requires significant computation unavailable on base automotive ECUs.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 6 ---
+	\begin{frame}{4. Literature Review -- Paper 6 \cite{paper6}}
+		\begin{block}{Pre-Calibration of Look-Up Tables Using B\'ezier Surfaces}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Meli et al., Applied Energy, 2025 \cite{paper6}
+				\item \textbf{Methodology:} Automated static ECU map generation using smooth multi-dimensional B\'ezier regression curves.
+				\item \textbf{Algorithms Used:} B\'ezier Surface Fitting, Nonlinear Least Squares Regression.
+				\item \textbf{Key Results:} Reduced manual engine calibration time by $60\%$ with an $R^{2}$ goodness-of-fit of $0.9385$.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 6 (Analysis)}
+		\textbf{Pre-Calibration using B\'ezier Surfaces (Meli et al., Applied Energy 2025) \cite{paper6}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Dramatically cuts down expensive bench testing and manual tuning hours.
+				\item Generates smooth control surfaces preventing abrupt actuator jumps.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Maps remain static post-deployment and cannot adapt to engine aging.
+				\item No real-time predictive diagnostic capabilities included.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 7 ---
+	\begin{frame}{4. Literature Review -- Paper 7 \cite{paper7}}
+		\begin{block}{AI-Driven Powertrain and Diagnostic Architectures}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Ullrich et al., IEEE Access, 2026 \cite{paper7}
+				\item \textbf{Methodology:} Proposed a centralized zonal $E/E$ architecture offloading heavy AI diagnostics to a domain controller.
+				\item \textbf{Algorithms Used:} Random Forest, Lightweight Graph Neural Networks (GNN).
+				\item \textbf{Key Results:} Detected inter-system communication faults within $12\text{ ms}$ across CAN-FD networks.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 7 (Analysis)}
+		\textbf{AI-Driven Powertrain Architectures (Ullrich et al., IEEE Access 2026) \cite{paper7}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Excellent cross-system diagnostic coverage across vehicle bus networks.
+				\item Scalable software structure aligned with modern zonal $E/E$ designs.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item High hardware cost requiring high-end vehicle central compute units.
+				\item Does not integrate closed-loop actuator calibration tuning.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 8 ---
+	\begin{frame}{4. Literature Review -- Paper 8 \cite{paper8}}
+		\begin{block}{Safe RL Control for Hydrogen Dual-Fuel Engines}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Sharma et al., IFAC PapersOnLine, 2025 \cite{paper8}
+				\item \textbf{Methodology:} Enforced Control Barrier Functions (CBF) on RL agents to ensure safe air-fuel injection constraints.
+				\item \textbf{Algorithms Used:} Deep Deterministic Policy Gradient (DDPG) with CBF Safety Layer.
+				\item \textbf{Key Results:} Zero constraint violations recorded during $10,000$ transient simulation cycles.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 8 (Analysis)}
+		\textbf{Safe RL Control (Sharma et al., IFAC PapersOnLine 2025) \cite{paper8}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Guarantees absolute engine operating safety during real-time RL learning.
+				\item Successfully prevents engine knock and lean-burn limits.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item High mathematical complexity increases controller execution latency.
+				\item Purely focused on control; completely excludes predictive diagnostics.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 9 ---
+	\begin{frame}{4. Literature Review -- Paper 9 \cite{paper9}}
+		\begin{block}{Embedded Execution of RL Integrated with Simplified MPC}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Zhu \& Lou, Procedia Computer Science, 2025 \cite{paper9}
+				\item \textbf{Methodology:} Combined Model Predictive Control (MPC) with RL policies for rapid embedded execution.
+				\item \textbf{Algorithms Used:} Actor-Critic RL, Explicit MPC.
+				\item \textbf{Key Results:} Achieved sub-$5\text{ ms}$ execution loops on ARM Cortex-R5 automotive processors.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 9 (Analysis)}
+		\textbf{RL Integrated with MPC (Zhu \& Lou, Procedia CS 2025) \cite{paper9}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Extremely low latency meeting strict real-time automotive control windows.
+				\item Smooth trajectory tracking with safety boundaries provided by explicit MPC.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Complex hybrid architecture is difficult to calibrate and validate.
+				\item Lacks integrated sensor anomaly monitoring.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 10 ---
+	\begin{frame}{4. Literature Review -- Paper 10 \cite{paper10}}
+		\begin{block}{On-Board RL with Integrated Safety Filters}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Hildisch et al., arXiv Preprint, 2025 \cite{paper10}
+				\item \textbf{Methodology:} Deployed lightweight safety filters overriding RL action outputs when nearing engine stress boundaries.
+				\item \textbf{Algorithms Used:} Soft Actor-Critic (SAC), Projection Filters.
+				\item \textbf{Key Results:} Improved transient torque response by $11.4\%$ while enforcing $100\%$ safety boundaries.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 10 (Analysis)}
+		\textbf{On-Board RL with Safety Filters (Hildisch et al., arXiv 2025) \cite{paper10}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Prevents structural damage during adaptive algorithm exploration.
+				\item Highly adaptable to varying environmental and ambient temperatures.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Requires significant manual setup to configure safety filter limits.
+				\item Does not handle multi-sensor fault classification.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 11 ---
+	\begin{frame}{4. Literature Review -- Paper 11 \cite{paper11}}
+		\begin{block}{Edge Multi-Sensor Fusion for Diagnostics}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Turek et al., IEEE Transactions on Industrial Informatics, 2025 \cite{paper11}
+				\item \textbf{Methodology:} Fused vibration and acoustic telemetry at the edge for early mechanical fault classification.
+				\item \textbf{Algorithms Used:} CNN-1D, Temporal Convolutional Networks (TCN).
+				\item \textbf{Key Results:} Achieved $98.1\%$ diagnostic precision with $15\text{ ms}$ execution on edge TPUs.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 11 (Analysis)}
+		\textbf{Edge Multi-Sensor Fusion (Turek et al., IEEE TII 2025) \cite{paper11}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Outstanding precision in distinguishing mechanical noise from real faults.
+				\item Effective hardware acceleration on low-power edge accelerators.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item High sensor cost for specialized high-frequency vibration hardware.
+				\item Unidirectional diagnostic analysis with no feedback loop to ECU calibration.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 12 ---
+	\begin{frame}{4. Literature Review -- Paper 12 \cite{paper12}}
+		\begin{block}{Light-Weight Transformer Networks for Vehicle Telemetry}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Kampmeier et al., SAE International Journal, 2025 \cite{paper12}
+				\item \textbf{Methodology:} Applied compressed self-attention modules on time-series OBD-II stream data.
+				\item \textbf{Algorithms Used:} Compact Vision/Time Transformers (ViT/Former), Model Pruning.
+				\item \textbf{Key Results:} Outperformed traditional LSTMs by $4.2\%$ F1-score with $40\%$ fewer parameters.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 12 (Analysis)}
+		\textbf{Light-Weight Transformers (Kampmeier et al., SAE 2025) \cite{paper12}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Superior long-range temporal feature extraction from OBD streams.
+				\item Parameter pruning significantly reduces RAM requirements.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Transformer matrix multiplications still strain microcontrollers without specialized hardware.
+				\item Limited to passive anomaly detection without control intervention.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 13 ---
+	\begin{frame}{4. Literature Review -- Paper 13 \cite{paper13}}
+		\begin{block}{Physics-Informed Neural Networks for Engine Thermal Tracking}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Siva Prasad et al., Mechanical Systems and Signal Processing, 2026 \cite{paper13}
+				\item \textbf{Methodology:} Embedded thermodynamic conservation laws directly into neural network loss functions.
+				\item \textbf{Algorithms Used:} Physics-Informed Neural Networks (PINN).
+				\item \textbf{Key Results:} Reduced required training data by $70\%$ while maintaining $<1.5^{\circ}\text{C}$ temperature error.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 13 (Analysis)}
+		\textbf{Physics-Informed NNs (Siva Prasad et al., MSSP 2026) \cite{paper13}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item High physical plausibility; prevents non-physical predictions.
+				\item Low training data requirement compared to pure black-box deep learning.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Training optimization is prone to convergence difficulties.
+				\item Inference latency is higher than simple regression polynomials.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 14 ---
+	\begin{frame}{4. Literature Review -- Paper 14 \cite{paper14}}
+		\begin{block}{Federated Learning for Distributed Fleet Diagnostics}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Hamadeh et al., IEEE Transactions on Vehicular Technology, 2025 \cite{paper14}
+				\item \textbf{Methodology:} Decentralized model training across vehicle fleets preserving user data privacy.
+				\item \textbf{Algorithms Used:} Federated Averaging (FedAvg), Differential Privacy.
+				\item \textbf{Key Results:} Improved fleet fault classification by $18\%$ without transmitting raw vehicle logs to the cloud.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 14 (Analysis)}
+		\textbf{Federated Learning for Fleet Diagnostics (Hamadeh et al., IEEE TVT 2025) \cite{paper14}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Protects driver privacy by processing telemetry locally.
+				\item Continuously updates global diagnostic intelligence across connected fleets.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Heavy wireless bandwidth usage during parameter updates.
+				\item Requires complex fleet synchronization protocols.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 15 ---
+	\begin{frame}{4. Literature Review -- Paper 15 \cite{paper15}}
+		\begin{block}{Real-Time Anomaly Detection in CAN-Bus Telemetry}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} De Vincenzi et al., Computers \& Security, 2025 \cite{paper15}
+				\item \textbf{Methodology:} Unsupervised autoencoder training for real-time intrusion and anomaly detection on CAN lines.
+				\item \textbf{Algorithms Used:} Deep Autoencoders, Isolation Forests.
+				\item \textbf{Key Results:} Detected $99.2\%$ of malicious message injection and sensor spoofing events.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 15 (Analysis)}
+		\textbf{CAN-Bus Anomaly Detection (De Vincenzi et al., Comp. \& Sec. 2025) \cite{paper15}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item High accuracy against cyber-security threats and sensor failures.
+				\item Runs in real time without interfering with primary CAN traffic.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item High false alarm rate when encountering unexpected normal driving conditions.
+				\item Does not provide physical engine state remediation.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 16 ---
+	\begin{frame}{4. Literature Review -- Paper 16 \cite{paper16}}
+		\begin{block}{Adaptive Knock Control via Deep Reinforcement Learning}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Farimani et al., Control Engineering Practice, 2026 \cite{paper16}
+				\item \textbf{Methodology:} Replaced conservative knock ignition retard tables with an RL agent dynamically tracking knock margin.
+				\item \textbf{Algorithms Used:} Deep Deterministic Policy Gradient (DDPG).
+				\item \textbf{Key Results:} Extracted $+3.5\%$ higher engine torque without increasing engine knock frequency.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 16 (Analysis)}
+		\textbf{Adaptive Knock Control via DRL (Farimani et al., CEP 2026) \cite{paper16}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Dynamically recovers lost performance caused by static safety buffers.
+				\item Adapts to varying fuel octane ratings automatically.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Severe engine damage risk if the policy fails or experiences drift.
+				\item Requires high-frequency piezoceramic knock sensor processing.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 17 ---
+	\begin{frame}{4. Literature Review -- Paper 17 \cite{paper17}}
+		\begin{block}{Transfer Learning for Multi-Vehicle Engine Calibration}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Aksen \& Dupont, Expert Systems with Applications, 2025 \cite{paper17}
+				\item \textbf{Methodology:} Transferred base calibration models across different engine displacement variants via fine-tuning.
+				\item \textbf{Algorithms Used:} Domain Adaptation, Transfer Learning with ResNet-18 backbone.
+				\item \textbf{Key Results:} Cut dataset collection requirements for new engine variants by $75\%$.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 17 (Analysis)}
+		\textbf{Transfer Learning for Calibration (Aksen \& Dupont, ESWA 2025) \cite{paper17}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Rapid deployment across multiple vehicle models and engine platforms.
+				\item Dramatically lowers hardware-in-the-loop (HIL) testing costs.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Risk of negative transfer where source errors propagate to target engines.
+				\item Offline-only fine-tuning phase required before deployment.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 18 ---
+	\begin{frame}{4. Literature Review -- Paper 18 \cite{paper18}}
+		\begin{block}{Edge Tensor Processing Units for OBD-II Predictive Maintenance}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Hodgson \& Wang, Microprocessors and Microsystems, 2025 \cite{paper18}
+				\item \textbf{Methodology:} Quantized diagnostic neural networks onto ultra-low-power Edge TPU coprocessors attached to OBD ports.
+				\item \textbf{Algorithms Used:} Post-Training INT8 Quantization, MobileNetV3.
+				\item \textbf{Key Results:} Achieved $2.1\text{ ms}$ per frame inference with under $1.5\text{ Watts}$ total power draw.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 18 (Analysis)}
+		\textbf{Edge TPUs for OBD-II Maintenance (Hodgson \& Wang, MICPRO 2025) \cite{paper18}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Ultra-low power consumption suitable for continuous plugged-in operation.
+				\item Ultra-fast execution times leaving headroom for high-frequency sampling.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Quantization leads to a $2.3\%$ drop in overall diagnostic accuracy.
+				\item Lacks direct ECU control/actuation capabilities.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 19 ---
+	\begin{frame}{4. Literature Review -- Paper 19 \cite{paper19}}
+		\begin{block}{Self-Supervised Learning for Unlabeled Vehicle Sensor Data}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Reiter et al., Neural Computing and Applications, 2026 \cite{paper19}
+				\item \textbf{Methodology:} Used contrastive self-supervised learning to learn sensor representations without labeled fault logs.
+				\item \textbf{Algorithms Used:} SimCLR adaptations for 1D signal streams, Masked Autoencoders.
+				\item \textbf{Key Results:} Outperformed supervised baselines by $8.4\%$ when labeled data was limited ($<5\%$).
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 19 (Analysis)}
+		\textbf{Self-Supervised Learning for Sensors (Reiter et al., NCA 2026) \cite{paper19}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Eliminates the costly requirement of manual fault labeling on huge fleet logs.
+				\item Highly robust representation learning across varied operating environments.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Requires vast quantities of raw telemetry for initial pre-training.
+				\item High offline computational expense before model compression.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Paper 20 ---
+	\begin{frame}{4. Literature Review -- Paper 20 \cite{paper20}}
+		\begin{block}{Digital Twin Framework for Engine Remaining Useful Life (RUL)}
+			\begin{itemize}
+				\item \textbf{Publishing Info:} Sawant et al., Reliability Engineering \& System Safety, 2026 \cite{paper20}
+				\item \textbf{Methodology:} Combined physical engine twin simulation with real-time sensor streams to forecast remaining component life.
+				\item \textbf{Algorithms Used:} Particle Filters, Deep Hybrid Physics-ML Twins.
+				\item \textbf{Key Results:} Predicted turbocharger bearing failure with a $92.5\%$ confidence interval up to $50$ operating hours prior.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{4. Literature Review -- Paper 20 (Analysis)}
+		\textbf{Digital Twin Framework for RUL (Sawant et al., RESS 2026) \cite{paper20}}
+		\begin{exampleblock}{Advantages}
+			\begin{itemize}
+				\item Long-horizon predictive maintenance capability preventing catastrophic engine failures.
+				\item Accurate tracking of physical component wear parameters over time.
+			\end{itemize}
+		\end{exampleblock}
+		\begin{alertblock}{Disadvantages}
+			\begin{itemize}
+				\item Requires cloud offloading due to continuous physical digital twin calculations.
+				\item Inability to perform microsecond closed-loop control or active recalibration.
+			\end{itemize}
+		\end{alertblock}
+	\end{frame}
+	
+	% --- Summary & Research Gap ---
+	\begin{frame}{4. Literature Review -- Summary \& Research Gap}
+		\begin{block}{Literature Review Synthesis}
+			While prior works address ML-based optimization, embedded control, and safe RL independently, a critical gap remains.
+		\end{block}
+		\vspace{1em}
+		\begin{alertblock}{Identified Research Gap}
+			No existing work unifies \textbf{continuous predictive diagnostics} and \textbf{safety-bounded adaptive calibration} into a single, Edge AI-deployable framework --- this project's primary contribution.
+		\end{alertblock}
+		\vspace{1em}
+		\begin{block}{Key Takeaway}
+			\begin{itemize}
+				\item \textbf{Isolated Solutions:} Prior works treat diagnostics and calibration as separate problems.
+				\item \textbf{Our Advantage:} Unifies \textbf{real-time Edge AI fault prediction} + \textbf{safety-bounded RL calibration} in one system.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 6: Architecture (Separate Slides for Full-Screen Diagrams & Catchy Descriptions)
+	%========================================================================================
+	\section{Architecture}
+	
+	% --- Original Slide 48: Diagnostic Pipeline (Centered & Large on Every Transition) ---
+	\begin{frame}[c]{5. System Architecture -- Diagnostic Pipeline}
+		\centering
+		
+		% Transition 1: 1 Box (Dead-Center & Large)
+		\only<1>{%
+			\begin{tikzpicture}[
+				box/.style={pjbox, text width=6.0cm, minimum height=1.8cm, font=\normalsize}
+				]
+				\node[box] (sensor) {\textbf{Vehicle Sensor Layer}\\(knock, O2, MAP/MAF, temp, speed)};
+			\end{tikzpicture}%
+		}%
+		
+		% Transition 2: 2 Boxes (Dead-Center & Large)
+		\only<2>{%
+			\begin{tikzpicture}[
+				node distance=0.5cm,
+				box/.style={pjbox, text width=6.0cm, minimum height=1.55cm, font=\small}
+				]
+				\node[box] (sensor) {\textbf{Vehicle Sensor Layer}\\(knock, O2, MAP/MAF, temp, speed)};
+				\node[box, below=of sensor] (edge) {\textbf{Edge Acquisition \& Preprocessing}\\(filtering, feature extraction)};
+				\draw[pjarrow] (sensor.south) -- (edge.north);
+			\end{tikzpicture}%
+		}%
+		
+		% Transition 3: 3 Boxes (Dead-Center & Medium-Large)
+		\only<3>{%
+			\begin{tikzpicture}[
+				node distance=0.4cm,
+				box/.style={pjbox, text width=5.8cm, minimum height=1.35cm, font=\small}
+				]
+				\node[box] (sensor) {\textbf{Vehicle Sensor Layer}\\(knock, O2, MAP/MAF, temp, speed)};
+				\node[box, below=of sensor] (edge) {\textbf{Edge Acquisition \& Preprocessing}\\(filtering, feature extraction)};
+				\node[box, below=of edge] (ml) {\textbf{Predictive ML Model Layer}\\(anomaly detection \& forecasting)};
+				\draw[pjarrow] (sensor.south) -- (edge.north);
+				\draw[pjarrow] (edge.south) -- (ml.north);
+			\end{tikzpicture}%
+		}%
+		
+		% Transition 4: All 4 Boxes (Dead-Center & Fitted to Slide Height)
+		\only<4>{%
+			\begin{tikzpicture}[
+				node distance=0.32cm,
+				box/.style={pjbox, text width=5.8cm, minimum height=1.18cm, font=\footnotesize}
+				]
+				\node[box] (sensor) {\textbf{Vehicle Sensor Layer}\\(knock, O2, MAP/MAF, temp, speed)};
+				\node[box, below=of sensor] (edge) {\textbf{Edge Acquisition \& Preprocessing}\\(filtering, feature extraction)};
+				\node[box, below=of edge] (ml) {\textbf{Predictive ML Model Layer}\\(anomaly detection \& forecasting)};
+				\node[box, below=of ml] (output) {\textbf{Diagnostic Output Layer}\\(alerts, severity scores, maintenance reports)};
+				\draw[pjarrow] (sensor.south) -- (edge.north);
+				\draw[pjarrow] (edge.south) -- (ml.north);
+				\draw[pjarrow] (ml.south) -- (output.north);
+			\end{tikzpicture}%
+		}%
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.1 Detailed Advanced Architecture (SLIDE A: Full-Screen Diagram)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}[c]{5.1 Detailed Advanced Architecture}
+		\centering
+		\resizebox{0.96\textwidth}{!}{%
+			\begin{tikzpicture}[
+				box/.style={pjbox, text width=2.7cm, minimum height=1.05cm},
+				hdr/.style={font=\scriptsize\bfseries, align=center}
+				]
+				% Column Headers
+				\node[hdr] at (0, 3.85) {1. Vehicle Sensor Layer};
+				\node[hdr] at (3.9, 3.85) {2. Edge Acquisition};
+				\node[hdr] at (7.8, 3.85) {3. Predictive ML Layer};
+				\node[hdr] at (11.7, 3.85) {4. Output \& Control};
+				
+				% Column 1: Sensing & Bus (x = 0)
+				\node[box] (s1) at (0, 2.8) {Engine Sensors\\(knock, O2, MAP, MAF)};
+				\node[box] (can) at (0, 1.4) {CAN-FD / OBD-II\\Interface};
+				\node[box] (s2) at (0, 0.0) {Thermal \& Speed\\(ECT, EGT, RPM, speed)};
+				
+				% Column 2: Edge DSP Pipeline (x = 3.9)
+				\node[box] (filt) at (3.9, 2.8) {Signal Filtering\\(Low-Pass \& EKF)};
+				\node[box] (win) at (3.9, 1.4) {Sliding Window \&\\Normalization};
+				\node[box] (feat) at (3.9, 0.0) {Feature Extraction\\(FFT / RMS)};
+				
+				% Column 3: Edge AI Core (x = 7.8)
+				\node[box] (ae) at (7.8, 2.8) {Autoencoder\\(anomaly detection)};
+				\node[box] (lstm) at (7.8, 1.4) {LSTM / 1D-CNN\\(fault forecasting)};
+				\node[box] (rl) at (7.8, 0.0) {Surrogate DNN \&\\RL Calibration Agent};
+				
+				% Column 4: Diagnostics & Safe Control (x = 11.7)
+				\node[box] (hmi) at (11.7, 2.8) {Diagnostic Alerts \&\\Maintenance Reports};
+				\node[box] (sev) at (11.7, 1.4) {Severity Scoring \&\\RUL Estimation};
+				\node[box] (cbf) at (11.7, 0.0) {Safety Envelope \&\\ECU Actuation};
+				
+				% Connections
+				\draw[pjarrow] (s1.south) -- (can.north);
+				\draw[pjarrow] (s2.north) -- (can.south);
+				\draw[pjarrow] (can.east) -- (1.95, 1.4) |- (filt.west);
+				\draw[pjarrow] (filt.south) -- (win.north);
+				\draw[pjarrow] (win.south) -- (feat.north);
+				
+				\draw[thick, draw=black] (feat.east) -- (5.85, 0.0);
+				\draw[pjarrow] (5.85, 0.0) |- (ae.west);
+				\draw[pjarrow] (5.85, 0.0) |- (lstm.west);
+				\draw[pjarrow] (5.85, 0.0) -- (rl.west);
+				
+				\draw[pjarrow] (ae.east) -- (9.75, 2.8) |- ([yshift=0.18cm]sev.west);
+				\draw[pjarrow] (lstm.east) -- (sev.west);
+				\draw[pjarrow] (rl.east) -- (cbf.west);
+				
+				\draw[pjarrow] (sev.north) -- (hmi.south);
+				\draw[pjarrow] (sev.south) -- (cbf.north);
+				
+				% Telemetry Feedback Loop along bottom perimeter
+				\draw[pjarrow] (cbf.south) -- (11.7, -0.95) -- (-1.85, -0.95) |- (can.west);
+				\node[font=\scriptsize, align=center] at (5.0, -1.28)
+				{telemetry feedback \& safety-bounded calibration adjustments (AFR, boost, ignition timing)};
+			\end{tikzpicture}
+		}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.1 Detailed Advanced Architecture (SLIDE B: Description Slide)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}{5.1 Detailed Advanced Architecture -- Key Highlights}
+		\begin{columns}[T]
+			\begin{column}{0.48\textwidth}
+				\begin{block}{1. Vehicle Sensor \& Bus Layer}
+					\begin{itemize}
+						\item \textbf{Live Telemetry:} Captures knock, O2, MAP/MAF, temperature, and speed.
+						\item \textbf{High-Speed Bus:} Streams data via OBD-II / CAN-FD transceiver.
+					\end{itemize}
+				\end{block}
+				\vspace{0.4em}
+				\begin{block}{2. Edge DSP Pipeline}
+					\begin{itemize}
+						\item \textbf{Noise Removal:} Low-Pass and Extended Kalman Filtering (EKF).
+						\item \textbf{Feature Engineering:} Sliding windows, Z-score normalization, and FFT/RMS extraction.
+					\end{itemize}
+				\end{block}
+			\end{column}
+			
+			\begin{column}{0.48\textwidth}
+				\begin{block}{3. Dual-Path Predictive ML Core}
+					\begin{itemize}
+						\item \textbf{Instant Anomaly Catch:} Autoencoder tracks signal reconstruction error.
+						\item \textbf{Future Fault Forecast:} LSTM / 1D-CNN predicts component wear and RUL.
+					\end{itemize}
+				\end{block}
+				\vspace{0.4em}
+				\begin{block}{4. Diagnostics \& Safe Control}
+					\begin{itemize}
+						\item \textbf{Actionable Alerts:} Outputs $0\text{--}100\%$ severity scores and maintenance logs.
+						\item \textbf{Hard Safety Guard:} Bounds all RL calibration trims before ECU actuation.
+					\end{itemize}
+				\end{block}
+			\end{column}
+		\end{columns}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.2 Module Description (Catchy, Point-Wise Slides)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}{5.2 Module Description (1/2)}
+		\begin{block}{Module 1: Sensor Acquisition \& Edge Preprocessing (Aleesha M)}
+			\begin{itemize}
+				\item \textbf{Input:} Raw OBD-II / CAN-FD sensor streams (knock, O2, MAP/MAF, temp, RPM).
+				\item \textbf{Core Action:} Denoises signals (EKF), segments time windows, and extracts FFT/RMS features.
+				\item \textbf{Output:} Clean, normalized feature tensors ready for real-time ML inference.
+			\end{itemize}
+		\end{block}
+		\vspace{0.6em}
+		\begin{block}{Module 2: Predictive ML \& Anomaly Forecasting (Amal S Kumar)}
+			\begin{itemize}
+				\item \textbf{Input:} Real-time feature tensors from Module 1.
+				\item \textbf{Core Action:} Runs Autoencoder (anomaly detection) + LSTM/DNN (fault forecasting); benchmarks against Linear Regression, Random Forest, and SVM.
+				\item \textbf{Output:} Anomaly probability scores and multi-step sensor forecasts.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	\begin{frame}{5.2 Module Description (2/2)}
+		\begin{block}{Module 3: Diagnostic Output \& Evaluation Layer (Ambili Ambaran S)}
+			\begin{itemize}
+				\item \textbf{Input:} Anomaly residuals and forecasted trajectories from Module 2.
+				\item \textbf{Core Action:} Computes Severity Index ($0\text{--}100\%$), isolates faulty subsystems, and evaluates RMSE, F1-score, AUC-ROC, and early-detection lead time.
+				\item \textbf{Output:} Real-time driver alerts and predictive maintenance reports.
+			\end{itemize}
+		\end{block}
+		\vspace{0.6em}
+		\begin{block}{Module 4: System Integration \& Safety Envelope (Aswin S Tushar)}
+			\begin{itemize}
+				\item \textbf{Input:} Diagnostic health state (Module 3) + live engine operating point (Module 1).
+				\item \textbf{Core Action:} Optimizes model for Edge hardware (latency/memory testing on RPi / Jetson) and enforces Safety Envelope limits on RL calibration trims.
+				\item \textbf{Output:} Low-latency edge execution and hardware-safe ECU trim commands.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.3 Process Flow Diagram (SLIDE A: Full-Screen Diagram)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}[c]{5.3 Process Flow Diagram}
+		\centering
+		\resizebox{0.95\textwidth}{!}{%
+			\begin{tikzpicture}[
+				box/.style={pjbox, text width=2.55cm, minimum height=1.0cm},
+				dec/.style={diamond, aspect=2.0, draw=black, fill=blue!10, text width=1.95cm, align=center, inner sep=1pt, font=\scriptsize}
+				]
+				% Row 1 (Left to Right, y = 1.9)
+				\node[box] (n1) at (0, 1.9)    {Engine Ignition\\\& System Init};
+				\node[box] (n2) at (3.9, 1.9)  {Read Sensor\\Telemetry\\(OBD-II / CAN)};
+				\node[box] (n3) at (7.8, 1.9)  {Edge Filtering\\\& Feature\\Extraction};
+				\node[box] (n4) at (11.7, 1.9) {Predictive ML\\Inference\\(AE + LSTM)};
+				
+				% Row 2 (Right to Left, y = -0.5)
+				\node[dec] (n5) at (11.7, -0.5) {Anomaly\\Detected?};
+				\node[box] (n6) at (7.8, -0.5)  {Compute\\Severity Score\\\& Fault Class};
+				\node[box] (n7) at (3.9, -0.5)  {Generate Alert\\\& Maintenance\\Report};
+				\node[box] (n8) at (0, -0.5)    {Safety Envelope\\Check \& ECU\\Feedback};
+				
+				% Row 1 Arrows
+				\draw[pjarrow] (n1.east) -- (n2.west);
+				\draw[pjarrow] (n2.east) -- (n3.west);
+				\draw[pjarrow] (n3.east) -- (n4.west);
+				\draw[pjarrow] (n4.south) -- (n5.north);
+				
+				% Row 2 Arrows
+				\draw[pjarrow] (n5.west) -- node[above, font=\scriptsize] {Yes} (n6.east);
+				\draw[pjarrow] (n6.west) -- (n7.east);
+				\draw[pjarrow] (n7.west) -- (n8.east);
+				
+				% Normal Bypass Path
+				\draw[pjarrow] (n5.south) -- (11.7, -1.7) -- node[above, font=\scriptsize] {No (Normal State)} (0, -1.7) -- (n8.south);
+				
+				% Continuous Sampling Loop
+				\draw[pjarrow] (n8.west) -- (-1.85, -0.5) -- (-1.85, 2.85) -- node[above, font=\scriptsize] {continuous real-time telemetry loop} (3.9, 2.85) -- (n2.north);
+			\end{tikzpicture}
+		}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.3 Process Flow Diagram (SLIDE B: Description Slide)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}{5.3 Process Flow -- Step-by-Step Execution}
+		\begin{block}{Stage 1: Real-Time Telemetry Ingestion}
+			\begin{itemize}
+				\item Starts automatically at engine ignition.
+				\item Continuously polls live multi-sensor streams via OBD-II / CAN-FD.
+				\item Filters noise and extracts time/frequency features on the edge board.
+			\end{itemize}
+		\end{block}
+		\vspace{0.3em}
+		\begin{block}{Stage 2: AI Inference \& Decision Branching}
+			\begin{itemize}
+				\item \textbf{Anomaly Detected (Yes):} Calculates fault severity ($0\text{--}100\%$), pinpoints the affected subsystem, and triggers an early maintenance alert.
+				\item \textbf{Normal Operation (No):} Bypasses fault alerting and proceeds directly to health logging.
+			\end{itemize}
+		\end{block}
+		\vspace{0.3em}
+		\begin{block}{Stage 3: Closed-Loop Safety Verification}
+			\begin{itemize}
+				\item Verifies any calibration trim against the manufacturer Safety Envelope.
+				\item Loops back immediately for the next real-time sampling window.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.4 Data Flow Diagram -- Level 0 (SLIDE A: Full-Screen Diagram)
+	%----------------------------------------------------------------------------------------
+	
+	\begin{frame}[c]{5.4 Data Flow Diagram -- Level 0 (Context Diagram)}
+		\centering
+		\resizebox{0.95\textwidth}{!}{%
+			\begin{tikzpicture}[
+				box/.style={
+					pjbox,
+					text width=3.1cm,
+					minimum height=1.5cm,
+					font=\footnotesize,
+					align=center
+				},
+				proc/.style={
+					pjbox,
+					rounded corners=8pt,
+					text width=3.6cm,
+					minimum height=1.8cm,
+					font=\footnotesize,
+					align=center
+				}
+				]
+				
+				% Main blocks
+				\node[box]  (sensors) at (-6.5,0)
+				{Vehicle Sensors\\\& Primary ECU};
+				
+				\node[proc] (sys) at (0,0)
+				{\textbf{0.0}\\AI-Based Intelligent\\ECU Extension};
+				
+				\node[box]  (user) at (6.5,0)
+				{Driver / Technician\\Dashboard};
+				
+				% Sensor to System
+				\draw[pjarrow]
+				([yshift=0.35cm]sensors.east)
+				-- node[above, font=\scriptsize, align=center]
+				{raw sensor\\telemetry}
+				([yshift=0.35cm]sys.west);
+				
+				% System to Sensor
+				\draw[pjarrow]
+				([yshift=-0.35cm]sys.west)
+				-- node[below, font=\scriptsize, align=center]
+				{safe calibration\\trims}
+				([yshift=-0.35cm]sensors.east);
+				
+				% System to Dashboard
+				\draw[pjarrow]
+				([yshift=0.35cm]sys.east)
+				-- node[above, font=\scriptsize, align=center]
+				{alerts \&\\maintenance reports}
+				([yshift=0.35cm]user.west);
+				
+				% Dashboard to System
+				\draw[pjarrow]
+				([yshift=-0.35cm]user.west)
+				-- node[below, font=\scriptsize, align=center]
+				{diagnostic\\queries}
+				([yshift=-0.35cm]sys.east);
+				
+			\end{tikzpicture}
+		}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.4 Data Flow Diagram -- Level 0 (SLIDE B: Description Slide)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}{5.4 DFD Level 0 -- Context Breakdown}
+		\begin{block}{Central System Node (Process 0.0)}
+			\begin{itemize}
+				\item Represents the \textbf{AI-Based Intelligent ECU Extension} as a single black-box edge unit between the vehicle and the user.
+			\end{itemize}
+		\end{block}
+		\vspace{0.4em}
+		\begin{exampleblock}{External Entity 1: Vehicle Sensors \& Primary ECU}
+			\begin{itemize}
+				\item \textbf{Inbound Flow:} High-frequency raw telemetry (knock, O2, MAP/MAF, temperature, speed).
+				\item \textbf{Outbound Flow:} Safety-bounded calibration trims (AFR, boost, ignition timing).
+			\end{itemize}
+		\end{exampleblock}
+		\vspace{0.4em}
+		\begin{exampleblock}{External Entity 2: Driver / Technician Dashboard}
+			\begin{itemize}
+				\item \textbf{Outbound Flow:} Real-time predictive fault alerts, severity scores, and RUL reports.
+				\item \textbf{Inbound Flow:} On-demand diagnostic status queries and inspection requests.
+			\end{itemize}
+		\end{exampleblock}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.5 Data Flow Diagram -- Level 1 (SLIDE A: Full-Screen Diagram)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}[c]{5.5 Data Flow Diagram -- Level 1}
+		\centering
+		\resizebox{0.95\textwidth}{!}{%
+			\begin{tikzpicture}[
+				box/.style={pjbox, text width=2.65cm, minimum height=0.95cm},
+				store/.style={pjstore, text width=2.7cm, minimum height=0.75cm}
+				]
+				% Top Row (y = 1.45)
+				\node[box]   (sens) at (0, 1.45)   {Vehicle\\Sensor Layer};
+				\node[box]   (p1)   at (4.3, 1.45) {\textbf{1.0} Edge Acquisition\\\& Preprocessing};
+				\node[box]   (p2)   at (8.6, 1.45) {\textbf{2.0} Predictive ML\\Model Layer};
+				\node[store] (d1)   at (8.6, 2.95) {D1: Feature \& Model Store};
+				
+				% Bottom Row (y = -0.75)
+				\node[box]   (ecu)  at (0, -0.75)   {Primary ECU\\Actuation};
+				\node[box]   (p4)   at (4.3, -0.75) {\textbf{4.0} Safety Envelope\\\& RL Agent};
+				\node[box]   (p3)   at (8.6, -0.75) {\textbf{3.0} Diagnostic\\Output Layer};
+				\node[store] (d2)   at (12.6, -0.75) {D2: Diagnostic Log Store};
+				\node[box]   (hmi)  at (8.6, -2.25) {Driver / Technician\\Interface};
+				
+				% Strictly Orthogonal Flows
+				\draw[pjarrow] (sens.east) -- node[above, font=\tiny] {raw telemetry} (p1.west);
+				\draw[pjarrow] (p1.east)   -- node[above, font=\tiny] {feature vectors} (p2.west);
+				\draw[Stealth-Stealth, thick, draw=black] (p2.north) -- node[right, font=\tiny] {weights} (d1.south);
+				
+				\draw[pjarrow] (p2.south)  -- node[right, font=\tiny] {predictions} (p3.north);
+				\draw[pjarrow] (p3.east)   -- node[above, font=\tiny] {fault logs} (d2.west);
+				\draw[pjarrow] (p3.south)  -- node[right, font=\tiny] {alerts \& reports} (hmi.north);
+				
+				\draw[pjarrow] (p3.west)   -- node[above, font=\tiny] {severity state} (p4.east);
+				\draw[pjarrow] (p4.west)   -- node[above, font=\tiny] {bounded trims} (ecu.east);
+			\end{tikzpicture}
+		}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.5 Data Flow Diagram -- Level 1 (SLIDE B: Description Slide)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}{5.5 DFD Level 1 -- Data Pipeline Breakdown}
+		\begin{columns}[T]
+			\begin{column}{0.48\textwidth}
+				\begin{block}{Core Processes (1.0 -- 4.0)}
+					\begin{itemize}
+						\item \textbf{Process 1.0:} Filters raw telemetry and extracts normalized feature vectors.
+						\item \textbf{Process 2.0:} Runs ML models to detect anomalies and forecast faults.
+						\item \textbf{Process 3.0:} Computes severity scores and dispatches user alerts.
+						\item \textbf{Process 4.0:} Filters RL calibration actions through the Safety Envelope.
+					\end{itemize}
+				\end{block}
+			\end{column}
+			
+			\begin{column}{0.48\textwidth}
+				\begin{block}{Local Edge Data Stores (D1 \& D2)}
+					\begin{itemize}
+						\item \textbf{D1 (Feature \& Model Store):} Holds sliding-window sensor buffers and quantized neural network weights.
+						\item \textbf{D2 (Diagnostic Log Store):} Archives early-warning fault timestamps, severity trends, and maintenance history.
+					\end{itemize}
+				\end{block}
+			\end{column}
+		\end{columns}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.6 Data Flow Diagram -- Level 2 (SLIDE A: Full-Screen Diagram)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}[c]{5.6 Data Flow Diagram -- Level 2 (Granular Decomposition)}
+		\centering
+		\resizebox{0.95\textwidth}{!}{%
+			\begin{tikzpicture}[
+				box/.style={pjbox, text width=2.65cm, minimum height=0.92cm},
+				store/.style={pjstore, text width=2.65cm, minimum height=0.82cm}
+				]
+				% Row 1: Acquisition & Preprocessing Sub-Processes (y = 1.9)
+				\node[box]   (sens) at (0, 1.9)     {Vehicle Sensors\\(OBD-II / CAN)};
+				\node[box]   (p11)  at (4.1, 1.9)   {\textbf{1.1} Signal Sampling\\\& Noise Filtering};
+				\node[box]   (p12)  at (8.2, 1.9)   {\textbf{1.2} Windowing \&\\Feature Extraction};
+				\node[store] (d1)   at (12.3, 1.9)  {D1: Windowed\\Feature Buffer};
+				
+				% Row 2: Dual-Stage ML & Diagnostic Sub-Processes (y = 0.2)
+				\node[box]   (p32)  at (0, 0.2)     {\textbf{3.2} Alert \& Report\\Generator};
+				\node[box]   (p31)  at (4.1, 0.2)   {\textbf{3.1} Severity Scoring\\\& Fault Classifier};
+				\node[box]   (p22)  at (8.2, 0.2)   {\textbf{2.2} LSTM Temporal\\Fault Forecaster};
+				\node[box]   (p21)  at (12.3, 0.2)  {\textbf{2.1} Autoencoder\\Anomaly Detector};
+				
+				% Row 3: Output Entities, DTC Store & Safe RL Calibration (y = -1.5)
+				\node[box]   (hmi)  at (0, -1.5)    {Driver / Technician\\Dashboard};
+				\node[store] (d2)   at (4.1, -1.5)  {D2: Maintenance\\Report Log};
+				\node[box]   (p41)  at (8.2, -1.5)  {\textbf{4.1} RL Agent \&\\Safety Envelope};
+				\node[box]   (ecu)  at (12.3, -1.5) {Primary ECU\\(AFR, boost, timing)};
+				
+				% Row 1 Horizontal Flows
+				\draw[pjarrow] (sens.east) -- node[above, font=\tiny] {raw signals} (p11.west);
+				\draw[pjarrow] (p11.east)  -- node[above, font=\tiny] {filtered data} (p12.west);
+				\draw[pjarrow] (p12.east)  -- node[above, font=\tiny] {features} (d1.west);
+				
+				% Row 1 to Row 2 Vertical Flow
+				\draw[pjarrow] (d1.south)  -- node[right, font=\tiny] {tensors} (p21.north);
+				
+				% Row 2 Horizontal Flows
+				\draw[pjarrow] (p21.west)  -- node[above, font=\tiny] {error score} (p22.east);
+				\draw[pjarrow] (p22.west)  -- node[above, font=\tiny] {forecast} (p31.east);
+				\draw[pjarrow] (p31.west)  -- node[above, font=\tiny] {severity} (p32.east);
+				
+				% Row 2 to Row 3 Vertical Flows
+				\draw[pjarrow] (p32.south) -- node[right, font=\tiny] {alerts} (hmi.north);
+				\draw[pjarrow] (p31.south) -- node[right, font=\tiny] {logs} (d2.north);
+				\draw[pjarrow] (p22.south) -- node[right, font=\tiny] {state} (p41.north);
+				
+				% Row 3 Horizontal Flows
+				\draw[pjarrow] (d2.east)   -- node[above, font=\tiny] {constraints} (p41.west);
+				\draw[pjarrow] (p41.east)  -- node[above, font=\tiny] {safe trims} (ecu.west);
+			\end{tikzpicture}
+		}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.6 Data Flow Diagram -- Level 2 (SLIDE B: Description Slide)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}{5.6 DFD Level 2 -- Sub-Process Breakdown}
+		\begin{block}{1. Preprocessing Sub-Processes (1.1 \& 1.2)}
+			\begin{itemize}
+				\item \textbf{1.1 Sampling \& Filtering:} Strips high-frequency engine noise from raw CAN signals.
+				\item \textbf{1.2 Windowing \& Extraction:} Builds time-series windows and stores FFT/RMS vectors in \textbf{D1}.
+			\end{itemize}
+		\end{block}
+		\vspace{0.3em}
+		\begin{block}{2. Dual-Stage ML Sub-Processes (2.1 \& 2.2)}
+			\begin{itemize}
+				\item \textbf{2.1 Autoencoder Detector:} Flags immediate sensor anomalies via reconstruction error.
+				\item \textbf{2.2 LSTM Forecaster:} Predicts future fault progression and Remaining Useful Life (RUL).
+			\end{itemize}
+		\end{block}
+		\vspace{0.3em}
+		\begin{block}{3. Diagnostic \& Control Sub-Processes (3.1, 3.2 \& 4.1)}
+			\begin{itemize}
+				\item \textbf{3.1 \& 3.2:} Classifies subsystem faults, logs reports in \textbf{D2}, and alerts the dashboard.
+				\item \textbf{4.1 RL \& Safety Envelope:} Bounds proposed calibration trims before Primary ECU actuation.
+			\end{itemize}
+		\end{block}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.7 Use Case Diagram (SLIDE A: Full-Screen Diagram)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}[c]{5.7 Use Case Diagram}
+		\centering
+		\resizebox{0.90\textwidth}{!}{%
+			\begin{tikzpicture}[
+				usecase/.style={pjbox, rounded corners=10pt, text width=3.5cm, minimum height=0.76cm},
+				actorbox/.style={pjbox, text width=2.6cm, minimum height=1.0cm}
+				]
+				% System Boundary Box
+				\draw[draw=black, rounded corners=4pt, fill=blue!3] (-3.0, -2.8) rectangle (3.0, 2.7);
+				\node[font=\footnotesize\bfseries] at (0, 2.35) {AI-Based Intelligent ECU Extension};
+				
+				% Use Cases (Stacked Vertically at x = 0)
+				\node[usecase] (uc1) at (0, 1.55)  {Acquire \& Filter Sensor Telemetry};
+				\node[usecase] (uc2) at (0, 0.55)  {Detect Anomalies \& Forecast Faults};
+				\node[usecase] (uc3) at (0, -0.45) {Monitor Real-Time Severity Alerts};
+				\node[usecase] (uc4) at (0, -1.38) {Generate Maintenance Reports};
+				\node[usecase] (uc5) at (0, -2.25) {Perform Safe Adaptive Calibration};
+				
+				% Internal <<include>> Dependencies
+				\draw[-Stealth, dashed, thick, draw=black] (uc2.north) -- node[right, font=\tiny] {$\ll\text{include}\gg$} (uc1.south);
+				\draw[-Stealth, dashed, thick, draw=black] (uc3.north) -- node[right, font=\tiny] {$\ll\text{include}\gg$} (uc2.south);
+				
+				% Left Actors
+				\node[actorbox] (driver) at (-5.5, 0.55)  {\textbf{Actor}\\Driver /\\Vehicle Owner};
+				\node[actorbox] (tech)   at (-5.5, -1.38) {\textbf{Actor}\\Automotive\\Technician};
+				
+				% Right Actors
+				\node[actorbox] (sensors) at (5.5, 1.55)  {\textbf{Actor}\\Vehicle Sensors\\(OBD-II / CAN)};
+				\node[actorbox] (ecu)     at (5.5, -1.38) {\textbf{Actor}\\Primary Engine\\Control Unit (ECU)};
+				
+				% Clean Non-Crossing Connections
+				\draw[pjarrow] (driver.east)  -- ([yshift=0.08cm]uc3.west);
+				\draw[pjarrow] (tech.east)    -- ([yshift=-0.08cm]uc3.west);
+				\draw[pjarrow] (tech.east)    -- (uc4.west);
+				
+				\draw[pjarrow] (sensors.west) -- (uc1.east);
+				\draw[pjarrow] (ecu.west)     -- ([yshift=-0.1cm]uc1.east);
+				\draw[pjarrow] (ecu.west)     -- (uc5.east);
+			\end{tikzpicture}
+		}
+	\end{frame}
+	
+	%----------------------------------------------------------------------------------------
+	% 5.7 Use Case Diagram (SLIDE B: Description Slide)
+	%----------------------------------------------------------------------------------------
+	\begin{frame}{5.7 Use Case -- Actor \& System Interactions}
+		\begin{columns}[T]
+			\begin{column}{0.48\textwidth}
+				\begin{block}{Human Actors (Left)}
+					\begin{itemize}
+						\item \textbf{Driver / Vehicle Owner:}
+						\begin{itemize}
+							\item Views real-time fault severity alerts on the dashboard before breakdowns occur.
+						\end{itemize}
+						\item \textbf{Automotive Technician:}
+						\begin{itemize}
+							\item Monitors live anomaly scores and exports detailed predictive maintenance reports.
+						\end{itemize}
+					\end{itemize}
+				\end{block}
+			\end{column}
+			
+			\begin{column}{0.48\textwidth}
+				\begin{block}{Hardware Actors (Right)}
+					\begin{itemize}
+						\item \textbf{Vehicle Sensors (OBD-II / CAN):}
+						\begin{itemize}
+							\item Streams continuous multi-sensor engine telemetry into the edge unit.
+						\end{itemize}
+						\item \textbf{Primary ECU:}
+						\begin{itemize}
+							\item Supplies operating parameters and receives safety-bounded calibration trims.
+						\end{itemize}
+					\end{itemize}
+				\end{block}
+			\end{column}
+		\end{columns}
+		\vspace{0.5em}
+		\begin{exampleblock}{System Dependencies ($\ll\text{include}\gg$)}
+			\begin{itemize}
+				\item \textbf{Real-Time Alerting} automatically includes \textbf{Anomaly Detection}, which always includes \textbf{Telemetry Acquisition \& Filtering}.
+			\end{itemize}
+		\end{exampleblock}
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 7: Proposed Evaluation Metrics (Original Slide 50)
+	%========================================================================================
+	\section{Proposed Evaluation Metrics}
+	\begin{frame}{6. Proposed Evaluation Metrics}
+		\begin{columns}[T]
+			\begin{column}{0.48\textwidth}
+				\begin{block}{Model Performance}
+					\begin{itemize}
+						\item Accuracy / $R^{2}$ score
+						\item RMSE \& MAE
+						\item Precision, Recall, F1-score
+						\item AUC-ROC
+						\item Early-detection lead time vs. traditional DTC
+					\end{itemize}
+				\end{block}
+				\begin{block}{Comparative Baselines}
+					\begin{itemize}
+						\item Benchmark DNN vs. Linear Regression, Random Forest, SVM
+					\end{itemize}
+				\end{block}
+			\end{column}
+			
+			\begin{column}{0.48\textwidth}
+				\begin{block}{Deployment Feasibility}
+					\begin{itemize}
+						\item Inference latency on edge hardware
+						\item Model size / memory footprint
+						\item False positive rate
+					\end{itemize}
+				\end{block}
+				\begin{block}{Validation Strategy}
+					\begin{itemize}
+						\item $k$-fold cross-validation
+						\item Dynamometer / fault-injection test data
+					\end{itemize}
+				\end{block}
+			\end{column}
+		\end{columns}
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 8: Project Planning and Scheduling (Placed BEFORE Conclusion)
+	%========================================================================================
+	\section{Project Planning and Scheduling}
+	
+	% --- Original Slide 52 ---
+	\begin{frame}{Team and Responsibility Overview}
+		\begin{block}{Approach}
+			Work is divided along the four architectural layers of the system --- sensing/preprocessing, predictive modelling, diagnostics/evaluation, and integration --- so each member owns one coherent slice of the pipeline end to end.
+		\end{block}
+		\vspace{0.8em}
+		\begin{itemize}
+			\setlength\itemsep{0.6em}
+			\item \textbf{4 members, 1 guide (Ms. Deepa A B)} --- periodic review checkpoints at each phase.
+			\item Roles map directly onto the system architecture presented earlier.
+		\end{itemize}
+	\end{frame}
+	
+	% --- Original Slide 53 ---
+	\begin{frame}{Task \& Resource Allocation}
+		\footnotesize
+		\renewcommand{\arraystretch}{1.65}
+		
+		\begin{tabularx}{\textwidth}{
+				|>{\bfseries\raggedright\arraybackslash}p{2.5cm}
+				|Y
+				|L{3.6cm}|
+			}
+			\hline
+			\textbf{Team Member} & \textbf{Primary Responsibility} & \textbf{Deliverable} \\
+			\hline
+			
+			Aleesha M & Sensor data acquisition \& edge preprocessing --- dataset sourcing/simulation, signal filtering, feature extraction pipeline & Cleaned, feature-engineered telemetry dataset \\
+			\hline
+			
+			Amal S Kumar & Predictive ML model development --- anomaly-detection/forecasting model (autoencoder/LSTM), baseline comparisons (Linear Regression, RF, SVM) & Trained model + benchmark results \\
+			\hline
+			
+			Ambili Ambaran S & Diagnostic output layer \& evaluation --- severity scoring logic, evaluation metrics (RMSE, F1, AUC-ROC), documentation \& presentation compilation & Evaluation report + consolidated slide deck \\
+			\hline
+			
+			Aswin S Tushar & System architecture \& integration --- edge deployment feasibility (latency/model size testing), safety-envelope design for future RL calibration scope & Integrated system architecture + validation \\
+			\hline
+			
+		\end{tabularx}
+	\end{frame}
+	
+	% --- Original Slide 54 ---
+	\begin{frame}{Resource Identification \& Procurement Timeline}
+		\footnotesize
+		\renewcommand{\arraystretch}{1.6}
+		
+		\begin{tabularx}{\textwidth}{
+				|L{3.8cm}
+				|L{1.8cm}
+				|Y
+				|L{3.2cm}|
+			}
+			\hline
+			\textbf{Resource} & \textbf{Type} & \textbf{Purpose} & \textbf{Procurement Time} \\
+			\hline
+			
+			Vehicle telemetry dataset & Data & Training/testing the model & Week 1 (sourcing/sim) \\
+			\hline
+			
+			Edge-class board (RPi / Jetson-class) & Hardware & Latency \& footprint testing & 1--2 weeks (order + delivery) \\
+			\hline
+			
+			Sensor kit (O2, MAP/MAF, temp) --- if physical rig used & Hardware & Live telemetry capture & 1--2 weeks (order + delivery) \\
+			\hline
+			
+			Python, TensorFlow/PyTorch, scikit-learn & Software & Model development \& baselines & Immediate (open-source) \\
+			\hline
+			
+			Dynamometer / fault-injection test access & Test infra. & Model validation & 2 weeks (lab scheduling) \\
+			\hline
+			
+		\end{tabularx}
+		
+		\vspace{0.6em}
+		\scriptsize All materials above are identified up front so procurement does not block Phase 1--2 of the schedule.
+		
+	\end{frame}
+	
+	% --- Original Slide 55 ---
+	\begin{frame}{Detailed Budget Estimate (Indicative)}
+		\footnotesize
+		\renewcommand{\arraystretch}{1.6}
+		
+		\begin{tabularx}{\textwidth}{
+				|Y
+				|L{2.8cm}
+				|L{4.5cm}|
+			}
+			\hline
+			\textbf{Item} & \textbf{Est. Cost (INR)} & \textbf{Notes} \\
+			\hline
+			
+			Edge-class board (Raspberry Pi 4B / Jetson Nano) &
+			$\sim 14,000$ &
+			One unit, edge-deployment testing \\
+			\hline
+			
+			Sensor kit (O2, MAP/MAF, temperature) &
+			$\sim 5,000$ &
+			Only if physical test rig used \\
+			\hline
+			
+			Cloud/compute credits (training) &
+			$\sim 3,000$ &
+			Optional, if local GPU insufficient \\
+			\hline
+			
+			Miscellaneous (cables, storage, printing) &
+			$\sim 2,000$ &
+			Consumables \\
+			\hline
+			
+			Contingency &
+			$\sim 1,000$ &
+			Buffer for procurement delays \\
+			\hline
+			
+			\textbf{Estimated Total} &
+			\textbf{$\sim 20,000\text{ -- }25,000$} &
+			\textbf{Finalize with actual vendor quotes} \\
+			\hline
+			
+		\end{tabularx}
+		
+		\vspace{0.6em}
+		\scriptsize Figures are indicative planning estimates --- final budget to be confirmed with the guide once quotations are obtained.
+		
+	\end{frame}
+	% --- Original Slide 56 (Styled like pj1_2.pdf) ---
+	\begin{frame}{Phased Development Plan}
+		\centering
+		\begin{tikzpicture}[
+			node distance=0.45cm,
+			pbox/.style={pjbox, text width=2.8cm, minimum height=2.2cm, font=\footnotesize}
+			]
+			\node[pbox] (p1) {\textbf{Phase 1}\\Data \& Setup\\(Jul--Aug 2026)};
+			\node[pbox, right=of p1] (p2) {\textbf{Phase 2}\\Model\\Development\\(Sep--Nov 2026)};
+			\node[pbox, right=of p2] (p3) {\textbf{Phase 3}\\Integration \&\\Testing\\(Dec 2026--Jan\\2027)};
+			\node[pbox, right=of p3] (p4) {\textbf{Phase 4}\\Evaluation \&\\Reporting\\(Feb--Mar 2027)};
+			
+			\draw[pjarrow] (p1.east) -- (p2.west);
+			\draw[pjarrow] (p2.east) -- (p3.west);
+			\draw[pjarrow] (p3.east) -- (p4.west);
+		\end{tikzpicture}
+		
+		\vspace{1.2em}
+		\footnotesize Indicative schedule over $\sim 9$ months (July 2026 -- March 2027) leading up to the 1st Review --- to be adjusted to the actual academic calendar.
+	\end{frame}
+	
+	% --- Original Slide 57 ---
+	\begin{frame}{Gantt Chart -- Detailed Project Scheduling}
+		\centering
+		\resizebox{0.88\textwidth}{!}{%
+			\begin{ganttchart}[
+				vgrid,
+				hgrid,
+				bar/.append style={fill=blue!40},
+				title height=1,
+				y unit chart=0.75cm,
+				x unit=0.9cm
+				]{1}{9}
+				\gantttitle{Project Schedule (Jul 2026 -- Mar 2027)}{9} \\
+				\gantttitlelist{"Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"}{1} \\
+				\ganttbar{Data \& Setup (Aleesha M)}{1}{2} \\
+				\ganttbar{Model Development (Amal S Kumar)}{3}{5} \\
+				\ganttbar{Integration \& Testing (Aswin S Tushar)}{6}{7} \\
+				\ganttbar{Evaluation \& Reporting (Ambili Ambaran S)}{8}{9}
+				\ganttlink{elem0}{elem1}
+				\ganttlink{elem1}{elem2}
+				\ganttlink{elem2}{elem3}
+			\end{ganttchart}
+		}
+		\vspace{0.5em}
+		
+		\scriptsize Each bar is owned by the member responsible for that phase; dependencies flow left to right.
+	\end{frame}
+	
+	% --- Original Slide 58 ---
+	\begin{frame}{Project Schedule -- Details}
+		\footnotesize
+		\renewcommand{\arraystretch}{1.6}
+		
+		\begin{tabularx}{\textwidth}{
+				|>{\bfseries\raggedright\arraybackslash}p{3.5cm}
+				|L{2.8cm}
+				|Y|
+			}
+			\hline
+			\textbf{Phase} & \textbf{Duration} & \textbf{Activities} \\
+			\hline
+			
+			Phase 1 -- Data \& Setup &
+			Jul -- Aug 2026 &
+			Finalize dataset/sensor telemetry source, set up edge preprocessing pipeline, environment setup \\
+			\hline
+			
+			Phase 2 -- Model Development &
+			Sep -- Nov 2026 &
+			Train predictive ML model, run baseline comparisons (Linear Regression, RF, SVM), tune hyperparameters \\
+			\hline
+			
+			Phase 3 -- Integration \& Testing &
+			Dec 2026 -- Jan 2027 &
+			Integrate model with diagnostic output layer, test on edge-class hardware, measure latency/model size \\
+			\hline
+			
+			Phase 4 -- Evaluation \& Reporting &
+			Feb -- Mar 2027 &
+			Compute evaluation metrics, compile results, prepare 1st review presentation \\
+			\hline
+			
+		\end{tabularx}
+	\end{frame}
+	
+	
+	
+	% --- Original Slide 49: Adaptive Calibration Loop ---
+	\begin{frame}[c]{5. Future Scope -- Adaptive Calibration Loop}
+		\centering
+		\begin{tikzpicture}[
+			box/.style={pjbox, text width=4.2cm, minimum height=1.5cm, font=\small}
+			]
+			\node[box] (rl) at (0, 2.4) {\textbf{RL Calibration Agent}\\(learns from operational data)};
+			\node[box] (safety) at (6.2, 2.4) {\textbf{Safety Envelope}\\(bounds each adjustment)};
+			\node[box] (ecu) at (3.1, 0) {\textbf{ECU Actuation}\\(AFR, boost, ignition timing)};
+			
+			\draw[pjarrow] (rl.east) -- (safety.west);
+			\draw[pjarrow] (safety.south) -- (ecu.north east);
+			\draw[pjarrow] (ecu.west) -| (rl.south) node[pos=0.72, left=3pt, align=center, font=\footnotesize] {telemetry\\feedback};
+		\end{tikzpicture}
+		
+		\vspace{0.8em}
+		\footnotesize Every proposed adjustment is bounded within manufacturer-defined safety limits before reaching the ECU; telemetry feeds back so the agent keeps learning from the effect of its own adjustments.
+	\end{frame}
+	
+	%========================================================================================
+	% SECTION 9: Conclusion (Placed AFTER Project Planning and Scheduling)
+	%========================================================================================
+	\section{Conclusion}
+	\begin{frame}{Conclusion}
+		\begin{itemize}
+			\setlength\itemsep{0.6em}
+			
+			\item Traditional ECU diagnostics are \textbf{reactive and threshold-based}.
+			
+			\item Proposed system uses \textbf{Edge AI and deep neural networks} for real-time monitoring.
+			
+			\item Enables \textbf{early fault detection} using multi-sensor data.
+			
+			\item Supports \textbf{predictive maintenance} and reduced downtime.
+			
+			\item Provides a foundation for \textbf{RL-based adaptive ECU calibration}.
+			
+			\item \textbf{Overall:} Shift from reactive diagnostics to \textbf{predictive and adaptive ECU systems}.
+			
+		\end{itemize}
+	\end{frame}
+	
+	
+	%========================================================================================
+	% SECTION 10: References (Automatically generated from references.bib)
+	%========================================================================================
+	\section{References}
+	\begin{frame}[allowframebreaks]{References}
+		\footnotesize
+		\bibliographystyle{ieeetr}
+		\bibliography{references}
+	\end{frame}
+	%----------------------------------------------------------------------------------------
+	% Final Slide: Thank You
+	%----------------------------------------------------------------------------------------
+	\begin{frame}
+		\centering
+		\Huge \textbf{Thank You}
+	\end{frame}
+	
+\end{document}
