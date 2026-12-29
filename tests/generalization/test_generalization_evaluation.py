@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from src.generalization.generalization_evaluation import (
+    evaluate_held_out_generalization,
     evaluate_generalization,
 )
 
@@ -74,6 +75,73 @@ def test_missing_group_values(sample_data):
     with pytest.raises(ValueError):
         evaluate_generalization(
             sample_data,
+            {"torque": ("actual_torque", "predicted_torque")},
+            "vehicle_id",
+        )
+
+
+@pytest.mark.parametrize(
+    "group_column,train_groups,test_groups",
+    [
+        ("vehicle_id", ["V1", "V2"], ["V3"]),
+        ("trip_id", ["T1", "T2", "T3", "T4"], ["T5", "T6"]),
+        ("condition", ["normal", "high_load"], ["low_load"]),
+    ],
+)
+def test_held_out_generalization(
+    sample_data, tmp_path, group_column, train_groups, test_groups
+):
+    train_data = sample_data[
+        sample_data[group_column].isin(train_groups)
+    ].copy()
+
+    test_data = sample_data[
+        sample_data[group_column].isin(test_groups)
+    ].copy()
+
+    overall, groups = evaluate_held_out_generalization(
+        train_data=train_data,
+        test_data=test_data,
+        target_pairs={
+            "torque": ("actual_torque", "predicted_torque"),
+            "fuel": ("actual_fuel", "predicted_fuel"),
+        },
+        group_column=group_column,
+        output_dir=tmp_path,
+    )
+
+    assert (overall["evaluation_type"] == "held_out").all()
+    assert (overall["training_group_count"] == len(train_groups)).all()
+    assert (overall["test_group_count"] == len(test_groups)).all()
+    assert (overall["samples"] == len(test_data)).all()
+    assert (groups["evaluation_type"] == "held_out").all()
+
+    assert (tmp_path / "held_out_overall_metrics.csv").exists()
+    assert (tmp_path / "held_out_group_metrics.csv").exists()
+
+
+def test_held_out_rejects_overlapping_groups(sample_data):
+    train_data = sample_data.iloc[:4].copy()
+    test_data = sample_data.iloc[2:].copy()
+
+    with pytest.raises(ValueError, match="Data leakage detected"):
+        evaluate_held_out_generalization(
+            train_data,
+            test_data,
+            {"torque": ("actual_torque", "predicted_torque")},
+            "vehicle_id",
+        )
+
+
+def test_held_out_rejects_missing_group_values(sample_data):
+    train_data = sample_data.iloc[:4].copy()
+    test_data = sample_data.iloc[4:].copy()
+    test_data.loc[test_data.index[0], "vehicle_id"] = None
+
+    with pytest.raises(ValueError, match="Missing group values"):
+        evaluate_held_out_generalization(
+            train_data,
+            test_data,
             {"torque": ("actual_torque", "predicted_torque")},
             "vehicle_id",
         )

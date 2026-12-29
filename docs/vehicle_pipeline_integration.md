@@ -91,3 +91,39 @@ Still requiring real team integration:
 
 The current integration tests use controlled test doubles and sample
 data. Passing these tests does not establish real-vehicle validation.
+
+## 9. Held-out Generalization Evaluation
+
+The generalization evaluation module supports evaluation on groups
+that are completely excluded from the training dataset.
+
+Implementation:
+- `src/generalization/generalization_evaluation.py`
+
+The `evaluate_held_out_generalization()` function:
+
+1. Accepts separate training and test DataFrames.
+2. Checks that the selected grouping column exists in both datasets.
+3. Rejects missing group identifiers.
+4. Checks that training and test groups do not overlap.
+5. Rejects overlapping groups to prevent data leakage.
+6. Evaluates supplied actual and predicted target values on the
+   held-out test dataset.
+7. Calculates overall and group-wise MAE, RMSE, and R-squared metrics.
+8. Optionally saves the evaluation reports as CSV files.
+
+Supported grouping dimensions:
+- Vehicle ID (`vehicle_id`)
+- Trip ID (`trip_id`)
+- Operating condition (`condition`)
+
+Generated reports:
+- `held_out_overall_metrics.csv`
+- `held_out_group_metrics.csv`
+
+The function verifies group separation and evaluates supplied
+predictions. It does not train a model or independently verify
+how the predictions were generated.
+
+Automated tests cover all three grouping dimensions, overlapping
+groups, missing group identifiers, and report generation.

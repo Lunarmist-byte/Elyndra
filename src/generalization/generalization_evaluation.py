@@ -161,3 +161,74 @@ def evaluate_generalization(
         )
 
     return overall_report, group_report
+
+
+def evaluate_held_out_generalization(
+    train_data,
+    test_data,
+    target_pairs,
+    group_column,
+    output_dir=None,
+):
+    """
+    Evaluate predictions on groups completely excluded from training.
+
+    The function verifies that no vehicle, trip, or operating-condition
+    group occurs in both training and test data.
+    """
+
+    if not isinstance(train_data, pd.DataFrame) or train_data.empty:
+        raise ValueError("Training data must be a non-empty DataFrame.")
+
+    if not isinstance(test_data, pd.DataFrame) or test_data.empty:
+        raise ValueError("Test data must be a non-empty DataFrame.")
+
+    for name, frame in (("training", train_data), ("test", test_data)):
+        if group_column not in frame.columns:
+            raise ValueError(
+                f"Grouping column '{group_column}' missing from {name} data."
+            )
+
+        if frame[group_column].isna().any():
+            raise ValueError(
+                f"Missing group values in {name} data."
+            )
+
+    train_groups = set(train_data[group_column].unique())
+    test_groups = set(test_data[group_column].unique())
+
+    overlapping_groups = train_groups.intersection(test_groups)
+
+    if overlapping_groups:
+        raise ValueError(
+            "Data leakage detected: training and test groups overlap: "
+            f"{sorted(overlapping_groups, key=str)}"
+        )
+
+    overall_report, group_report = evaluate_generalization(
+        data=test_data,
+        target_pairs=target_pairs,
+        group_column=group_column,
+    )
+
+    overall_report["evaluation_type"] = "held_out"
+    overall_report["training_group_count"] = len(train_groups)
+    overall_report["test_group_count"] = len(test_groups)
+
+    group_report["evaluation_type"] = "held_out"
+
+    if output_dir is not None:
+        output_dir = Path(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        overall_report.to_csv(
+            output_dir / "held_out_overall_metrics.csv",
+            index=False,
+        )
+
+        group_report.to_csv(
+            output_dir / "held_out_group_metrics.csv",
+            index=False,
+        )
+
+    return overall_report, group_report
