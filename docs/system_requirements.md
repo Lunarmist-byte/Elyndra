@@ -73,3 +73,32 @@ The integrated system will be evaluated using functional tests, safety tests, ge
 ## 7. Expected Outcome
 
 A reliable and integrated demonstrator that evaluates vehicle data, supports safe calibration decisions and handles unexpected operating conditions.
+
+## 8. Implementation Status and Limitations
+
+### 8.1 Implemented and Tested
+
+- Configurable dataset splitting with group-level leakage prevention.
+- Overall and group-wise generalization evaluation.
+- Held-out group evaluation with overlap rejection.
+- Out-of-distribution detection using a configurable reference model.
+- Calibration proposal validation against configured safety limits.
+- Application-level authorization checks.
+- Communication heartbeat validation.
+- In-memory rollback and recovery workflow.
+- Post-calibration monitoring of supplied measurements.
+- Independent vehicle pipeline with diagnosis and safety callbacks.
+
+### 8.2 Validation Limitations
+
+- Automated tests use controlled sample data and test doubles.
+- Actual Member 2 model benchmarking remains pending.
+- Real vehicle-specific safety limits must be confirmed.
+- Rollback and recovery have not been validated on physical ECU hardware.
+- Actual CAN acquisition and team diagnosis modules are not yet connected.
+- Dashboard and complete end-to-end integration remain pending.
+- Hardware-in-the-loop and real-vehicle validation remain future work.
+
+The independent Member 4 implementation must not be considered
+a fully validated vehicle calibration system until these external
+integration and hardware validation activities are completed.
