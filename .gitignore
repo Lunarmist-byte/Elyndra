@@ -50,3 +50,25 @@ node_modules/
 *.swp
 *~
 
+
+# Python virtual environments
+.venv/
+
+# HCRL raw datasets and generated artifacts (download/regenerate locally)
+data/*_dataset.csv
+data/normal_run_data.txt
+data/frames/
+data/*.npz
+data/mock/*.csv
+data/mock/*.txt
+logs/*.csv
+!logs/test_can_log.csv
+member2_aswin_files.zip
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.snm
+*.nav

@@ -1,0 +1,1046 @@
+{
+ "HOLD-OUT": {
+  "recommended (R1-R5)": {
+   "windows": 86939,
+   "attack_windows": 51244,
+   "normal_windows": 35695,
+   "binary": {
+    "tp": 51224,
+    "fp": 134,
+    "fn": 20,
+    "tn": 35561,
+    "precision": 0.9973908641302232,
+    "recall": 0.9996097104051206,
+    "f1": 0.9984990545993255,
+    "false_alarm_rate": 0.003754027174674324
+   },
+   "per_class": {
+    "DOS_FLOODING": {
+     "windows": 14056,
+     "detected": 1.0,
+     "correct_class": 0.9970830961866819
+    },
+    "FUZZING_INJECTION": {
+     "windows": 15822,
+     "detected": 1.0,
+     "correct_class": 1.0
+    },
+    "RPM_SPOOFING": {
+     "windows": 10703,
+     "detected": 0.9992525460151359,
+     "correct_class": 0.9992525460151359
+    },
+    "GEAR_SPOOFING": {
+     "windows": 10663,
+     "detected": 0.9988746131482698,
+     "correct_class": 0.9988746131482698
+    }
+   },
+   "confusion_true_x_pred(0..4 | 0..5)": [
+    [
+     35561,
+     0,
+     0,
+     4,
+     3,
+     127
+    ],
+    [
+     0,
+     14015,
+     41,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     15822,
+     0,
+     0,
+     0
+    ],
+    [
+     8,
+     0,
+     0,
+     10695,
+     0,
+     0
+    ],
+    [
+     12,
+     0,
+     0,
+     0,
+     10651,
+     0
+    ]
+   ],
+   "macro_f1_5class": 0.9987640912269574,
+   "recall_by_injected_share": {
+    "0.00-0.05": {
+     "windows": 327,
+     "recall": 0.9571865443425076
+    },
+    "0.05-0.20": {
+     "windows": 952,
+     "recall": 0.9978991596638656
+    },
+    "0.20-0.50": {
+     "windows": 36672,
+     "recall": 0.9999181937172775
+    },
+    "0.50-1.00": {
+     "windows": 13293,
+     "recall": 0.9999247724366208
+    }
+   },
+   "rule_fire_rate": {
+    "R1_flood": {
+     "on_attack": 0.2734954336117399,
+     "on_normal": 0.0
+    },
+    "R2_unknown_id": {
+     "on_attack": 0.30955819217859654,
+     "on_normal": 0.0
+    },
+    "R3_count": {
+     "on_attack": 0.41991257513074703,
+     "on_normal": 0.0032497548676285195
+    },
+    "R4_gap": {
+     "on_attack": 0.47613379127312466,
+     "on_normal": 0.0005883176915534388
+    },
+    "R5_dlc": {
+     "on_attack": 0.004488330341113106,
+     "on_normal": 0.0
+    },
+    "R6_range": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    }
+   },
+   "false_alarms_by_file": {
+    "dos": 27,
+    "fuzzy": 50,
+    "rpm": 34,
+    "gear": 23
+   }
+  },
+  "with byte-range rule R6": {
+   "windows": 86939,
+   "attack_windows": 51244,
+   "normal_windows": 35695,
+   "binary": {
+    "tp": 51244,
+    "fp": 26884,
+    "fn": 0,
+    "tn": 8811,
+    "precision": 0.655898013516281,
+    "recall": 1.0,
+    "f1": 0.7921961475435179,
+    "false_alarm_rate": 0.7531587057010786
+   },
+   "per_class": {
+    "DOS_FLOODING": {
+     "windows": 14056,
+     "detected": 1.0,
+     "correct_class": 0.9970830961866819
+    },
+    "FUZZING_INJECTION": {
+     "windows": 15822,
+     "detected": 1.0,
+     "correct_class": 1.0
+    },
+    "RPM_SPOOFING": {
+     "windows": 10703,
+     "detected": 1.0,
+     "correct_class": 0.9992525460151359
+    },
+    "GEAR_SPOOFING": {
+     "windows": 10663,
+     "detected": 1.0,
+     "correct_class": 0.9988746131482698
+    }
+   },
+   "confusion_true_x_pred(0..4 | 0..5)": [
+    [
+     8811,
+     0,
+     0,
+     4,
+     3,
+     26877
+    ],
+    [
+     0,
+     14015,
+     41,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     15822,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     10695,
+     0,
+     8
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     10651,
+     12
+    ]
+   ],
+   "macro_f1_5class": 0.8783855370296557,
+   "recall_by_injected_share": {
+    "0.00-0.05": {
+     "windows": 327,
+     "recall": 1.0
+    },
+    "0.05-0.20": {
+     "windows": 952,
+     "recall": 1.0
+    },
+    "0.20-0.50": {
+     "windows": 36672,
+     "recall": 1.0
+    },
+    "0.50-1.00": {
+     "windows": 13293,
+     "recall": 1.0
+    }
+   },
+   "rule_fire_rate": {
+    "R1_flood": {
+     "on_attack": 0.2734954336117399,
+     "on_normal": 0.0
+    },
+    "R2_unknown_id": {
+     "on_attack": 0.30955819217859654,
+     "on_normal": 0.0
+    },
+    "R3_count": {
+     "on_attack": 0.41991257513074703,
+     "on_normal": 0.0032497548676285195
+    },
+    "R4_gap": {
+     "on_attack": 0.47613379127312466,
+     "on_normal": 0.0005883176915534388
+    },
+    "R5_dlc": {
+     "on_attack": 0.004488330341113106,
+     "on_normal": 0.0
+    },
+    "R6_range": {
+     "on_attack": 0.6961595503863867,
+     "on_normal": 0.7523742821123407
+    }
+   },
+   "false_alarms_by_file": {
+    "dos": 789,
+    "fuzzy": 8453,
+    "rpm": 8815,
+    "gear": 8827
+   }
+  },
+  "ID/count/gap only (R1-R4)": {
+   "windows": 86939,
+   "attack_windows": 51244,
+   "normal_windows": 35695,
+   "binary": {
+    "tp": 51224,
+    "fp": 134,
+    "fn": 20,
+    "tn": 35561,
+    "precision": 0.9973908641302232,
+    "recall": 0.9996097104051206,
+    "f1": 0.9984990545993255,
+    "false_alarm_rate": 0.003754027174674324
+   },
+   "per_class": {
+    "DOS_FLOODING": {
+     "windows": 14056,
+     "detected": 1.0,
+     "correct_class": 0.9970830961866819
+    },
+    "FUZZING_INJECTION": {
+     "windows": 15822,
+     "detected": 1.0,
+     "correct_class": 1.0
+    },
+    "RPM_SPOOFING": {
+     "windows": 10703,
+     "detected": 0.9992525460151359,
+     "correct_class": 0.9992525460151359
+    },
+    "GEAR_SPOOFING": {
+     "windows": 10663,
+     "detected": 0.9988746131482698,
+     "correct_class": 0.9988746131482698
+    }
+   },
+   "confusion_true_x_pred(0..4 | 0..5)": [
+    [
+     35561,
+     0,
+     0,
+     4,
+     3,
+     127
+    ],
+    [
+     0,
+     14015,
+     41,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     15822,
+     0,
+     0,
+     0
+    ],
+    [
+     8,
+     0,
+     0,
+     10695,
+     0,
+     0
+    ],
+    [
+     12,
+     0,
+     0,
+     0,
+     10651,
+     0
+    ]
+   ],
+   "macro_f1_5class": 0.9987640912269574,
+   "recall_by_injected_share": {
+    "0.00-0.05": {
+     "windows": 327,
+     "recall": 0.9571865443425076
+    },
+    "0.05-0.20": {
+     "windows": 952,
+     "recall": 0.9978991596638656
+    },
+    "0.20-0.50": {
+     "windows": 36672,
+     "recall": 0.9999181937172775
+    },
+    "0.50-1.00": {
+     "windows": 13293,
+     "recall": 0.9999247724366208
+    }
+   },
+   "rule_fire_rate": {
+    "R1_flood": {
+     "on_attack": 0.2734954336117399,
+     "on_normal": 0.0
+    },
+    "R2_unknown_id": {
+     "on_attack": 0.30955819217859654,
+     "on_normal": 0.0
+    },
+    "R3_count": {
+     "on_attack": 0.41991257513074703,
+     "on_normal": 0.0032497548676285195
+    },
+    "R4_gap": {
+     "on_attack": 0.47613379127312466,
+     "on_normal": 0.0005883176915534388
+    },
+    "R5_dlc": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    },
+    "R6_range": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    }
+   },
+   "false_alarms_by_file": {
+    "dos": 27,
+    "fuzzy": 50,
+    "rpm": 34,
+    "gear": 23
+   }
+  },
+  "ID/count only (R1-R3)": {
+   "windows": 86939,
+   "attack_windows": 51244,
+   "normal_windows": 35695,
+   "binary": {
+    "tp": 51147,
+    "fp": 116,
+    "fn": 97,
+    "tn": 35579,
+    "precision": 0.9977371593547003,
+    "recall": 0.9981070954648349,
+    "f1": 0.9979220931253475,
+    "false_alarm_rate": 0.0032497548676285195
+   },
+   "per_class": {
+    "DOS_FLOODING": {
+     "windows": 14056,
+     "detected": 1.0,
+     "correct_class": 0.9970830961866819
+    },
+    "FUZZING_INJECTION": {
+     "windows": 15822,
+     "detected": 1.0,
+     "correct_class": 1.0
+    },
+    "RPM_SPOOFING": {
+     "windows": 10703,
+     "detected": 0.9975707745491919,
+     "correct_class": 0.9975707745491919
+    },
+    "GEAR_SPOOFING": {
+     "windows": 10663,
+     "detected": 0.9933414611272625,
+     "correct_class": 0.9933414611272625
+    }
+   },
+   "confusion_true_x_pred(0..4 | 0..5)": [
+    [
+     35579,
+     0,
+     0,
+     0,
+     0,
+     116
+    ],
+    [
+     0,
+     14015,
+     41,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     15822,
+     0,
+     0,
+     0
+    ],
+    [
+     26,
+     0,
+     0,
+     10677,
+     0,
+     0
+    ],
+    [
+     71,
+     0,
+     0,
+     0,
+     10592,
+     0
+    ]
+   ],
+   "macro_f1_5class": 0.9979409088965154,
+   "recall_by_injected_share": {
+    "0.00-0.05": {
+     "windows": 327,
+     "recall": 0.8409785932721713
+    },
+    "0.05-0.20": {
+     "windows": 952,
+     "recall": 0.9915966386554622
+    },
+    "0.20-0.50": {
+     "windows": 36672,
+     "recall": 0.9990455933682374
+    },
+    "0.50-1.00": {
+     "windows": 13293,
+     "recall": 0.9998495448732415
+    }
+   },
+   "rule_fire_rate": {
+    "R1_flood": {
+     "on_attack": 0.2734954336117399,
+     "on_normal": 0.0
+    },
+    "R2_unknown_id": {
+     "on_attack": 0.30955819217859654,
+     "on_normal": 0.0
+    },
+    "R3_count": {
+     "on_attack": 0.41991257513074703,
+     "on_normal": 0.0032497548676285195
+    },
+    "R4_gap": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    },
+    "R5_dlc": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    },
+    "R6_range": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    }
+   },
+   "false_alarms_by_file": {
+    "dos": 23,
+    "fuzzy": 43,
+    "rpm": 30,
+    "gear": 20
+   }
+  }
+ },
+ "IN-SAMPLE": {
+  "recommended (R1-R5)": {
+   "windows": 91756,
+   "attack_windows": 51244,
+   "normal_windows": 40512,
+   "binary": {
+    "tp": 51224,
+    "fp": 22,
+    "fn": 20,
+    "tn": 40490,
+    "precision": 0.9995706982008352,
+    "recall": 0.9996097104051206,
+    "f1": 0.9995902039223339,
+    "false_alarm_rate": 0.0005430489731437599
+   },
+   "per_class": {
+    "DOS_FLOODING": {
+     "windows": 14056,
+     "detected": 1.0,
+     "correct_class": 0.9970830961866819
+    },
+    "FUZZING_INJECTION": {
+     "windows": 15822,
+     "detected": 1.0,
+     "correct_class": 1.0
+    },
+    "RPM_SPOOFING": {
+     "windows": 10703,
+     "detected": 0.9992525460151359,
+     "correct_class": 0.9992525460151359
+    },
+    "GEAR_SPOOFING": {
+     "windows": 10663,
+     "detected": 0.9988746131482698,
+     "correct_class": 0.9988746131482698
+    }
+   },
+   "confusion_true_x_pred(0..4 | 0..5)": [
+    [
+     40490,
+     0,
+     0,
+     4,
+     3,
+     15
+    ],
+    [
+     0,
+     14015,
+     41,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     15822,
+     0,
+     0,
+     0
+    ],
+    [
+     8,
+     0,
+     0,
+     10695,
+     0,
+     0
+    ],
+    [
+     12,
+     0,
+     0,
+     0,
+     10651,
+     0
+    ]
+   ],
+   "macro_f1_5class": 0.9990925386968031,
+   "recall_by_injected_share": {
+    "0.00-0.05": {
+     "windows": 327,
+     "recall": 0.9571865443425076
+    },
+    "0.05-0.20": {
+     "windows": 952,
+     "recall": 0.9978991596638656
+    },
+    "0.20-0.50": {
+     "windows": 36672,
+     "recall": 0.9999181937172775
+    },
+    "0.50-1.00": {
+     "windows": 13293,
+     "recall": 0.9999247724366208
+    }
+   },
+   "rule_fire_rate": {
+    "R1_flood": {
+     "on_attack": 0.2734954336117399,
+     "on_normal": 0.0
+    },
+    "R2_unknown_id": {
+     "on_attack": 0.30955819217859654,
+     "on_normal": 0.0
+    },
+    "R3_count": {
+     "on_attack": 0.4183904457107174,
+     "on_normal": 4.936808846761453e-05
+    },
+    "R4_gap": {
+     "on_attack": 0.47527515416439,
+     "on_normal": 0.0005183649289099526
+    },
+    "R5_dlc": {
+     "on_attack": 0.004488330341113106,
+     "on_normal": 0.0
+    },
+    "R6_range": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    }
+   },
+   "false_alarms_by_file": {
+    "dos": 8,
+    "fuzzy": 7,
+    "rpm": 4,
+    "gear": 3
+   }
+  },
+  "with byte-range rule R6": {
+   "windows": 91756,
+   "attack_windows": 51244,
+   "normal_windows": 40512,
+   "binary": {
+    "tp": 51232,
+    "fp": 25,
+    "fn": 12,
+    "tn": 40487,
+    "precision": 0.99951226173986,
+    "recall": 0.9997658262430723,
+    "f1": 0.9996390279119227,
+    "false_alarm_rate": 0.0006171011058451817
+   },
+   "per_class": {
+    "DOS_FLOODING": {
+     "windows": 14056,
+     "detected": 1.0,
+     "correct_class": 0.9970830961866819
+    },
+    "FUZZING_INJECTION": {
+     "windows": 15822,
+     "detected": 1.0,
+     "correct_class": 1.0
+    },
+    "RPM_SPOOFING": {
+     "windows": 10703,
+     "detected": 1.0,
+     "correct_class": 0.9992525460151359
+    },
+    "GEAR_SPOOFING": {
+     "windows": 10663,
+     "detected": 0.9988746131482698,
+     "correct_class": 0.9988746131482698
+    }
+   },
+   "confusion_true_x_pred(0..4 | 0..5)": [
+    [
+     40487,
+     0,
+     0,
+     4,
+     3,
+     18
+    ],
+    [
+     0,
+     14015,
+     41,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     15822,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     10695,
+     0,
+     8
+    ],
+    [
+     12,
+     0,
+     0,
+     0,
+     10651,
+     0
+    ]
+   ],
+   "macro_f1_5class": 0.9991048686219862,
+   "recall_by_injected_share": {
+    "0.00-0.05": {
+     "windows": 327,
+     "recall": 0.981651376146789
+    },
+    "0.05-0.20": {
+     "windows": 952,
+     "recall": 0.9978991596638656
+    },
+    "0.20-0.50": {
+     "windows": 36672,
+     "recall": 0.9999181937172775
+    },
+    "0.50-1.00": {
+     "windows": 13293,
+     "recall": 0.9999247724366208
+    }
+   },
+   "rule_fire_rate": {
+    "R1_flood": {
+     "on_attack": 0.2734954336117399,
+     "on_normal": 0.0
+    },
+    "R2_unknown_id": {
+     "on_attack": 0.30955819217859654,
+     "on_normal": 0.0
+    },
+    "R3_count": {
+     "on_attack": 0.4183904457107174,
+     "on_normal": 4.936808846761453e-05
+    },
+    "R4_gap": {
+     "on_attack": 0.47527515416439,
+     "on_normal": 0.0005183649289099526
+    },
+    "R5_dlc": {
+     "on_attack": 0.004488330341113106,
+     "on_normal": 0.0
+    },
+    "R6_range": {
+     "on_attack": 0.32854578096947934,
+     "on_normal": 0.00019747235387045813
+    }
+   },
+   "false_alarms_by_file": {
+    "dos": 10,
+    "fuzzy": 8,
+    "rpm": 4,
+    "gear": 3
+   }
+  },
+  "ID/count/gap only (R1-R4)": {
+   "windows": 91756,
+   "attack_windows": 51244,
+   "normal_windows": 40512,
+   "binary": {
+    "tp": 51224,
+    "fp": 22,
+    "fn": 20,
+    "tn": 40490,
+    "precision": 0.9995706982008352,
+    "recall": 0.9996097104051206,
+    "f1": 0.9995902039223339,
+    "false_alarm_rate": 0.0005430489731437599
+   },
+   "per_class": {
+    "DOS_FLOODING": {
+     "windows": 14056,
+     "detected": 1.0,
+     "correct_class": 0.9970830961866819
+    },
+    "FUZZING_INJECTION": {
+     "windows": 15822,
+     "detected": 1.0,
+     "correct_class": 1.0
+    },
+    "RPM_SPOOFING": {
+     "windows": 10703,
+     "detected": 0.9992525460151359,
+     "correct_class": 0.9992525460151359
+    },
+    "GEAR_SPOOFING": {
+     "windows": 10663,
+     "detected": 0.9988746131482698,
+     "correct_class": 0.9988746131482698
+    }
+   },
+   "confusion_true_x_pred(0..4 | 0..5)": [
+    [
+     40490,
+     0,
+     0,
+     4,
+     3,
+     15
+    ],
+    [
+     0,
+     14015,
+     41,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     15822,
+     0,
+     0,
+     0
+    ],
+    [
+     8,
+     0,
+     0,
+     10695,
+     0,
+     0
+    ],
+    [
+     12,
+     0,
+     0,
+     0,
+     10651,
+     0
+    ]
+   ],
+   "macro_f1_5class": 0.9990925386968031,
+   "recall_by_injected_share": {
+    "0.00-0.05": {
+     "windows": 327,
+     "recall": 0.9571865443425076
+    },
+    "0.05-0.20": {
+     "windows": 952,
+     "recall": 0.9978991596638656
+    },
+    "0.20-0.50": {
+     "windows": 36672,
+     "recall": 0.9999181937172775
+    },
+    "0.50-1.00": {
+     "windows": 13293,
+     "recall": 0.9999247724366208
+    }
+   },
+   "rule_fire_rate": {
+    "R1_flood": {
+     "on_attack": 0.2734954336117399,
+     "on_normal": 0.0
+    },
+    "R2_unknown_id": {
+     "on_attack": 0.30955819217859654,
+     "on_normal": 0.0
+    },
+    "R3_count": {
+     "on_attack": 0.4183904457107174,
+     "on_normal": 4.936808846761453e-05
+    },
+    "R4_gap": {
+     "on_attack": 0.47527515416439,
+     "on_normal": 0.0005183649289099526
+    },
+    "R5_dlc": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    },
+    "R6_range": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    }
+   },
+   "false_alarms_by_file": {
+    "dos": 8,
+    "fuzzy": 7,
+    "rpm": 4,
+    "gear": 3
+   }
+  },
+  "ID/count only (R1-R3)": {
+   "windows": 91756,
+   "attack_windows": 51244,
+   "normal_windows": 40512,
+   "binary": {
+    "tp": 51147,
+    "fp": 2,
+    "fn": 97,
+    "tn": 40510,
+    "precision": 0.9999608985512913,
+    "recall": 0.9981070954648349,
+    "f1": 0.9990331370308517,
+    "false_alarm_rate": 4.936808846761453e-05
+   },
+   "per_class": {
+    "DOS_FLOODING": {
+     "windows": 14056,
+     "detected": 1.0,
+     "correct_class": 0.9970830961866819
+    },
+    "FUZZING_INJECTION": {
+     "windows": 15822,
+     "detected": 1.0,
+     "correct_class": 1.0
+    },
+    "RPM_SPOOFING": {
+     "windows": 10703,
+     "detected": 0.9975707745491919,
+     "correct_class": 0.9975707745491919
+    },
+    "GEAR_SPOOFING": {
+     "windows": 10663,
+     "detected": 0.9933414611272625,
+     "correct_class": 0.9933414611272625
+    }
+   },
+   "confusion_true_x_pred(0..4 | 0..5)": [
+    [
+     40510,
+     0,
+     0,
+     0,
+     0,
+     2
+    ],
+    [
+     0,
+     14015,
+     41,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     15822,
+     0,
+     0,
+     0
+    ],
+    [
+     26,
+     0,
+     0,
+     10677,
+     0,
+     0
+    ],
+    [
+     71,
+     0,
+     0,
+     0,
+     10592,
+     0
+    ]
+   ],
+   "macro_f1_5class": 0.9982937041334863,
+   "recall_by_injected_share": {
+    "0.00-0.05": {
+     "windows": 327,
+     "recall": 0.8409785932721713
+    },
+    "0.05-0.20": {
+     "windows": 952,
+     "recall": 0.9915966386554622
+    },
+    "0.20-0.50": {
+     "windows": 36672,
+     "recall": 0.9990455933682374
+    },
+    "0.50-1.00": {
+     "windows": 13293,
+     "recall": 0.9998495448732415
+    }
+   },
+   "rule_fire_rate": {
+    "R1_flood": {
+     "on_attack": 0.2734954336117399,
+     "on_normal": 0.0
+    },
+    "R2_unknown_id": {
+     "on_attack": 0.30955819217859654,
+     "on_normal": 0.0
+    },
+    "R3_count": {
+     "on_attack": 0.4183904457107174,
+     "on_normal": 4.936808846761453e-05
+    },
+    "R4_gap": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    },
+    "R5_dlc": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    },
+    "R6_range": {
+     "on_attack": 0.0,
+     "on_normal": 0.0
+    }
+   },
+   "false_alarms_by_file": {
+    "dos": 2,
+    "fuzzy": 0,
+    "rpm": 0,
+    "gear": 0
+   }
+  }
+ }
+}

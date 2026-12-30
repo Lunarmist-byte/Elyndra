@@ -1,0 +1,112 @@
+{
+ "rules": {
+  "C_profile_from_independent_normal": {
+   "precision": 0.9974102848686645,
+   "recall": 0.9996097104051206,
+   "f1": 0.9985087864640696,
+   "false_alarm_rate": 0.0037260120465051126,
+   "false_alarms_by_file": {
+    "dos": 26,
+    "fuzzy": 50,
+    "rpm": 34,
+    "gear": 23
+   }
+  },
+  "D_far_on_independent_normal": {
+   "profile_from_attack_free_tail": {
+    "windows": 5065,
+    "false_alarm_rate": 0.0,
+    "rule_fire_rate": {
+     "R1_flood": 0.0,
+     "R2_unknown_id": 0.0,
+     "R3_count": 0.0,
+     "R4_gap": 0.0,
+     "R5_dlc": 0.0,
+     "R6_range": 0.0
+    }
+   },
+   "profile_from_all_attack_recordings": {
+    "windows": 5065,
+    "false_alarm_rate": 0.0,
+    "rule_fire_rate": {
+     "R1_flood": 0.0,
+     "R2_unknown_id": 0.0,
+     "R3_count": 0.0,
+     "R4_gap": 0.0,
+     "R5_dlc": 0.0,
+     "R6_range": 0.0
+    }
+   }
+  }
+ },
+ "anomaly": {
+  "iforest": {
+   "C": {
+    "roc_auc": 0.9848768013909464,
+    "pr_auc": 0.9884044098519833,
+    "precision": 0.9103626481332977,
+    "recall": 0.9968971977207087,
+    "f1": 0.9516668374332846,
+    "false_alarm_rate": 0.14091609469113323
+   },
+   "C_recall_by_injected_share": {
+    "0.00-0.05": 0.8012232415902141,
+    "0.05-0.20": 0.917016806722689,
+    "0.20-0.50": 0.9995909685863874,
+    "0.50-1.00": 1.0
+   },
+   "D_false_alarm_rate_on_independent_normal": 0.00019743336623889436
+  },
+  "ocsvm": {
+   "C": {
+    "roc_auc": 0.9798851483618186,
+    "pr_auc": 0.9729543523126103,
+    "precision": 0.8252262990046065,
+    "recall": 0.9998243696823043,
+    "f1": 0.9041736521662402,
+    "false_alarm_rate": 0.30399215576411265
+   },
+   "C_recall_by_injected_share": {
+    "0.00-0.05": 0.9724770642201835,
+    "0.05-0.20": 1.0,
+    "0.20-0.50": 1.0,
+    "0.50-1.00": 1.0
+   },
+   "D_false_alarm_rate_on_independent_normal": 0.03593287265547877
+  },
+  "pca": {
+   "C": {
+    "roc_auc": 0.9879896637822703,
+    "pr_auc": 0.9906508161859175,
+    "precision": 0.9216141335636154,
+    "recall": 0.9996682538443525,
+    "f1": 0.9590556782865914,
+    "false_alarm_rate": 0.12206191343325395
+   },
+   "C_recall_by_injected_share": {
+    "0.00-0.05": 0.9480122324159022,
+    "0.05-0.20": 1.0,
+    "0.20-0.50": 1.0,
+    "0.50-1.00": 1.0
+   },
+   "D_false_alarm_rate_on_independent_normal": 0.25804540967423495
+  },
+  "autoencoder": {
+   "C": {
+    "roc_auc": 0.9924635557591857,
+    "pr_auc": 0.9939129329736431,
+    "precision": 0.9224010658600699,
+    "recall": 0.9997658262430723,
+    "f1": 0.9595265296949037,
+    "false_alarm_rate": 0.12074520240930102
+   },
+   "C_recall_by_injected_share": {
+    "0.00-0.05": 0.963302752293578,
+    "0.05-0.20": 1.0,
+    "0.20-0.50": 1.0,
+    "0.50-1.00": 1.0
+   },
+   "D_false_alarm_rate_on_independent_normal": 0.12102665350444225
+  }
+ }
+}

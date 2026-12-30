@@ -1,0 +1,199 @@
+{
+ "dos_attack_window": {
+  "status": "ANOMALY_UNKNOWN",
+  "fault_category": "UNCLASSIFIED_ANOMALY",
+  "is_calibratable": false,
+  "severity": "LOW",
+  "confidence": 0.979,
+  "source": "ML_PIPELINE",
+  "probable_causes": [
+   "CAN traffic deviates from learned normal behaviour; attack type not identified by this model",
+   "Run the rule engine / classifier for a specific fault class"
+  ],
+  "supporting_evidence": {
+   "anomaly_score": 28.4791,
+   "threshold": 0.6352,
+   "score_over_threshold": 44.84,
+   "top_deviating_features": [
+    {
+     "feature": "n_unknown_frames",
+     "z_score": 25.0
+    },
+    {
+     "feature": "cnt_0x2",
+     "z_score": -25.0
+    },
+    {
+     "feature": "cnt_0x370",
+     "z_score": -25.0
+    },
+    {
+     "feature": "cnt_0x2c0",
+     "z_score": -25.0
+    },
+    {
+     "feature": "cnt_0x18f",
+     "z_score": -25.0
+    }
+   ],
+   "model": "pca"
+  }
+ },
+ "normal_window": {
+  "status": "HEALTHY",
+  "fault_category": "NONE",
+  "is_calibratable": false,
+  "severity": "NONE",
+  "confidence": 0.987,
+  "source": "ML_PIPELINE",
+  "probable_causes": [],
+  "supporting_evidence": {
+   "anomaly_score": 0.0042,
+   "threshold": 0.6352,
+   "score_over_threshold": 0.01,
+   "top_deviating_features": [
+    {
+     "feature": "bmean_2",
+     "z_score": -1.27
+    },
+    {
+     "feature": "bstd_2",
+     "z_score": -1.11
+    },
+    {
+     "feature": "bstd_4",
+     "z_score": -0.7
+    },
+    {
+     "feature": "bmean_4",
+     "z_score": -0.64
+    },
+    {
+     "feature": "bstd_7",
+     "z_score": -0.47
+    }
+   ],
+   "model": "pca"
+  }
+ },
+ "fuzzy_attack_window": {
+  "status": "ANOMALY_UNKNOWN",
+  "fault_category": "UNCLASSIFIED_ANOMALY",
+  "is_calibratable": false,
+  "severity": "LOW",
+  "confidence": 0.982,
+  "source": "ML_PIPELINE",
+  "probable_causes": [
+   "CAN traffic deviates from learned normal behaviour; attack type not identified by this model",
+   "Run the rule engine / classifier for a specific fault class"
+  ],
+  "supporting_evidence": {
+   "anomaly_score": 39.2559,
+   "threshold": 0.6352,
+   "score_over_threshold": 61.8,
+   "top_deviating_features": [
+    {
+     "feature": "n_frames",
+     "z_score": -25.0
+    },
+    {
+     "feature": "n_unknown_ids",
+     "z_score": 25.0
+    },
+    {
+     "feature": "n_unknown_frames",
+     "z_score": 25.0
+    },
+    {
+     "feature": "n_unique_ids",
+     "z_score": -25.0
+    },
+    {
+     "feature": "cnt_0x2c0",
+     "z_score": -25.0
+    }
+   ],
+   "model": "pca"
+  }
+ },
+ "rpm_attack_window": {
+  "status": "ANOMALY_UNKNOWN",
+  "fault_category": "UNCLASSIFIED_ANOMALY",
+  "is_calibratable": false,
+  "severity": "LOW",
+  "confidence": 0.966,
+  "source": "ML_PIPELINE",
+  "probable_causes": [
+   "CAN traffic deviates from learned normal behaviour; attack type not identified by this model",
+   "Run the rule engine / classifier for a specific fault class"
+  ],
+  "supporting_evidence": {
+   "anomaly_score": 13.0714,
+   "threshold": 0.6352,
+   "score_over_threshold": 20.58,
+   "top_deviating_features": [
+    {
+     "feature": "cnt_0x316",
+     "z_score": 25.0
+    },
+    {
+     "feature": "bmean_3",
+     "z_score": 12.56
+    },
+    {
+     "feature": "cnt_0x4b1",
+     "z_score": -9.45
+    },
+    {
+     "feature": "cnt_0x1f1",
+     "z_score": -8.74
+    },
+    {
+     "feature": "bmean_7",
+     "z_score": 8.62
+    }
+   ],
+   "model": "pca"
+  }
+ },
+ "gear_attack_window": {
+  "status": "ANOMALY_UNKNOWN",
+  "fault_category": "UNCLASSIFIED_ANOMALY",
+  "is_calibratable": false,
+  "severity": "LOW",
+  "confidence": 0.959,
+  "source": "ML_PIPELINE",
+  "probable_causes": [
+   "CAN traffic deviates from learned normal behaviour; attack type not identified by this model",
+   "Run the rule engine / classifier for a specific fault class"
+  ],
+  "supporting_evidence": {
+   "anomaly_score": 10.1586,
+   "threshold": 0.6352,
+   "score_over_threshold": 15.99,
+   "top_deviating_features": [
+    {
+     "feature": "cnt_0x43f",
+     "z_score": 23.1
+    },
+    {
+     "feature": "bmean_3",
+     "z_score": 13.44
+    },
+    {
+     "feature": "cnt_0xa0",
+     "z_score": -8.19
+    },
+    {
+     "feature": "cnt_0xa1",
+     "z_score": -7.86
+    },
+    {
+     "feature": "bmean_6",
+     "z_score": -6.81
+    }
+   ],
+   "model": "pca"
+  }
+ }
+}

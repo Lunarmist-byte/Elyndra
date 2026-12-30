@@ -1,0 +1,13 @@
+vehicle_id,trip_id,condition,engine_rpm,vehicle_speed,coolant_c,throttle_pos
+VEH_03,TRIP_02,highway,1140,25,84,14
+VEH_03,TRIP_02,highway,1327,31,85,18
+VEH_03,TRIP_02,highway,1514,37,86,22
+VEH_03,TRIP_02,highway,1701,43,87,26
+VEH_03,TRIP_02,highway,1888,49,88,30
+VEH_03,TRIP_02,highway,2040,55,89,34
+VEH_02,TRIP_07,city,1740,50,89,13
+VEH_02,TRIP_07,city,1927,56,90,17
+VEH_02,TRIP_07,city,2114,62,82,21
+VEH_02,TRIP_07,city,2301,68,83,25
+VEH_02,TRIP_07,city,2488,74,84,29
+VEH_02,TRIP_07,city,2640,80,85,33

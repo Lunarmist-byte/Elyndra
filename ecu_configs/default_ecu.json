@@ -1,0 +1,26 @@
+
+{
+    "profile_name": "Elyndra Default ECU",
+    "profile_id": "ELYNDRA_DEFAULT_001",
+    "vehicle_name": "Test Vehicle",
+    "ecu_type": "Generic CAN ECU",
+    "protocol": "CAN",
+    "can_settings": {
+        "bitrate": 500000,
+        "is_extended_id": false,
+        "max_dlc": 8
+    },
+    "dbc_file": "dbc/sample_vehicle.dbc",
+    "signals": {
+        "EngineSpeed": {
+            "standard_name": "engine_speed",
+            "unit": "rpm",
+            "description": "Engine rotational speed"
+        },
+        "VehicleSpeed": {
+            "standard_name": "vehicle_speed",
+            "unit": "km/h",
+            "description": "Vehicle speed"
+        }
+    }
+}

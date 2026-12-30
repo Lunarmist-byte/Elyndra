@@ -1,0 +1,142 @@
+{
+ "dos_attack_window": {
+  "status": "FAULT_DETECTED",
+  "fault_category": "DOS_FLOODING",
+  "is_calibratable": false,
+  "severity": "HIGH",
+  "confidence": 0.978,
+  "source": "RULE",
+  "probable_causes": [
+   "A node is flooding the bus with highest-priority ID 0x000 frames (denial of service)",
+   "Compromised ECU or malicious device on the OBD-II / CAN access point"
+  ],
+  "supporting_evidence": {
+   "frames": 32,
+   "frames_id_0x000": 19,
+   "frames_unknown_id": 0,
+   "frames_dlc_violation": 0,
+   "frames_byte_out_of_range": 0,
+   "rules_fired": [
+    "R1_flood"
+   ],
+   "unknown_ids_seen": [
+    "0x0"
+   ]
+  }
+ },
+ "normal_window": {
+  "status": "HEALTHY",
+  "fault_category": "NONE",
+  "is_calibratable": false,
+  "severity": "NONE",
+  "confidence": 0.9,
+  "source": "RULE",
+  "probable_causes": [],
+  "supporting_evidence": {
+   "frames": 185,
+   "frames_id_0x000": 0,
+   "frames_unknown_id": 0,
+   "frames_dlc_violation": 0,
+   "frames_byte_out_of_range": 0,
+   "rules_fired": []
+  }
+ },
+ "fuzzy_attack_window": {
+  "status": "FAULT_DETECTED",
+  "fault_category": "FUZZING_INJECTION",
+  "is_calibratable": false,
+  "severity": "MEDIUM",
+  "confidence": 0.99,
+  "source": "RULE",
+  "probable_causes": [
+   "Random-ID / random-payload frames injected on the bus (fuzzing)",
+   "Faulty or compromised node transmitting undefined messages"
+  ],
+  "supporting_evidence": {
+   "frames": 34,
+   "frames_id_0x000": 0,
+   "frames_unknown_id": 10,
+   "frames_dlc_violation": 0,
+   "frames_byte_out_of_range": 1,
+   "rules_fired": [
+    "R2_unknown_id"
+   ],
+   "unknown_ids_seen": [
+    "0x47",
+    "0xa3",
+    "0x209",
+    "0x250",
+    "0x354",
+    "0x5b0",
+    "0x5dd",
+    "0x653",
+    "0x687",
+    "0x6d0"
+   ]
+  }
+ },
+ "rpm_attack_window": {
+  "status": "FAULT_DETECTED",
+  "fault_category": "RPM_SPOOFING",
+  "is_calibratable": false,
+  "severity": "HIGH",
+  "confidence": 0.99,
+  "source": "RULE",
+  "probable_causes": [
+   "Forged RPM (0x316) frames sent in addition to the genuine ECU frames",
+   "Compromised node impersonating the engine ECU"
+  ],
+  "supporting_evidence": {
+   "frames": 206,
+   "frames_id_0x000": 0,
+   "frames_unknown_id": 0,
+   "frames_dlc_violation": 0,
+   "frames_byte_out_of_range": 62,
+   "rules_fired": [
+    "R3_count",
+    "R4_gap"
+   ],
+   "ids_over_normal_count": {
+    "0x316": {
+     "count": 72,
+     "normal_max": 11.0
+    }
+   },
+   "ids_with_too_short_gaps": {
+    "0x316": 66
+   }
+  }
+ },
+ "gear_attack_window": {
+  "status": "FAULT_DETECTED",
+  "fault_category": "GEAR_SPOOFING",
+  "is_calibratable": false,
+  "severity": "HIGH",
+  "confidence": 0.99,
+  "source": "RULE",
+  "probable_causes": [
+   "Forged gear (0x43f) frames sent in addition to the genuine ECU frames",
+   "Compromised node impersonating the transmission ECU"
+  ],
+  "supporting_evidence": {
+   "frames": 217,
+   "frames_id_0x000": 0,
+   "frames_unknown_id": 0,
+   "frames_dlc_violation": 0,
+   "frames_byte_out_of_range": 0,
+   "rules_fired": [
+    "R3_count",
+    "R4_gap"
+   ],
+   "ids_over_normal_count": {
+    "0x43f": {
+     "count": 78,
+     "normal_max": 11.0
+    }
+   },
+   "ids_with_too_short_gaps": {
+    "0x43f": 76
+   }
+  }
+ }
+}

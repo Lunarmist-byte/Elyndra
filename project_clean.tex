@@ -1,0 +1,1036 @@
+\documentclass[aspectratio=169,14pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\usefonttheme{professionalfonts}
+\usefonttheme[onlymath]{serif}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multicol}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc, backgrounds}
+\usepackage{pgfgantt}
+
+% Column types for clean tables without Underfull \hbox warnings
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+% Unified TikZ styles for architecture and flow diagrams
+\tikzset{
+	pjbox/.style={
+		rectangle,
+		draw=black,
+		rounded corners=3pt,
+		fill=blue!10,
+		align=center,
+		font=\scriptsize
+	},
+	pjstore/.style={
+		rectangle,
+		draw=black,
+		fill=blue!5,
+		align=center,
+		font=\scriptsize
+	},
+	pjarrow/.style={
+		-Stealth,
+		thick,
+		draw=black
+	}
+}
+
+% Title Page Information
+\title[AI ECU Extension]{\texorpdfstring{AI-Based Intelligent ECU Extension for\\Predictive Vehicle Diagnostics}{AI-Based Intelligent ECU Extension for Predictive Vehicle Diagnostics}}
+\subtitle{Project Phase II Interim Evaluation}
+\author[Group 04 (CCEA)]{%
+	\texorpdfstring{%%
+		\begin{tabular}{c c}
+			Aleesha M (PRP23CS006) & Amal S Kumar (PRP23CS007) \\
+			Ambili Ambaran S (PRP23CS009) & Aswin S Tushar (PRP23CS023)
+		\end{tabular}%%
+	}{Group 04: Aleesha M, Amal S Kumar, Ambili Ambaran S, Aswin S Tushar}%%
+}
+\institute[CAPE College of Engineering]{%
+	\texorpdfstring{%%
+		Department of Computer Science and Engineering \\
+		CAPE College of Engineering, Alappuzha \\
+		Guided by: Ms Deepa A B \\
+		Assistant Professor \\
+		Department of Computer Science and Engineering%%
+	}{Department of Computer Science and Engineering, CAPE College of Engineering, Alappuzha. Guided by Ms Deepa A B, Assistant Professor}%%
+}
+\date{January 5, 2027}
+\NewCommandCopy\oldincludegraphics\includegraphics
+\RenewDocumentCommand\includegraphics{O{}m}{%
+	\IfFileExists{#2}%
+	{\oldincludegraphics[#1,height=0.55\textheight,keepaspectratio]{#2}}%
+	{\fbox{\scriptsize Screenshot pending}}}
+\newcommand{\shot}[1]{\includegraphics[width=0.9\textwidth]{figures/#1}}
+
+\begin{document}
+
+%========================================================================================
+% 1. TITLE SLIDE
+%========================================================================================
+\begin{frame}
+	\scriptsize\vspace{-1em}\titlepage
+\end{frame}
+
+\begin{frame}[c]{Outline}
+\setlength{\columnsep}{4em}
+\setlength{\parskip}{0.18em}
+\begin{multicols}{2}
+\tableofcontents
+\end{multicols}
+\end{frame}
+
+\section[Problem]{Problem Statement}
+
+\begin{frame}[c]{Problem Statement}
+\centering
+\resizebox{0.96\textwidth}{!}{Static ECU maps and threshold diagnostics miss early faults and block safe adaptation.}
+\end{frame}
+
+\begin{frame}[c]{Motivation and Project Response (1/2)}
+\begin{itemize}
+\setlength\itemsep{0.75em}
+\item DTC and threshold diagnostics flag faults only after damage may have started, raising downtime and repair cost
+\item Static calibration maps cannot adapt to engine wear, fuel quality or changing driving conditions
+\item Dyno-based calibration is slow and expensive and still needs expert iteration
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Motivation and Project Response (2/2)}
+\begin{itemize}
+\setlength\itemsep{0.75em}
+\item \textbf{Elyndra MVP:} CAN acquisition and decoding, 1 s feature windows, normal profile, four anomaly detectors and PCA selection
+\item \textbf{Elyndra safety path:} config-driven bounded recommendation, offline simulation, safety gate, read-back, rollback and audit
+\item \textbf{Validation boundary:} current evidence is offline and virtual; physical CAN and bench ECU tests remain pending
+\end{itemize}
+\end{frame}
+
+\section[Existing Work]{Existing System}
+
+\begin{frame}[c]{Existing System and Limitations (1/3)}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Existing approach} & \textbf{Limitation} \\
+\midrule
+OBD-II DTCs and threshold alarms & Faults flagged only after a threshold; early anomalies missed \\
+Static ECU calibration maps & Cannot adapt to wear, fuel or conditions; dyno time costly \\
+Cloud-based AI diagnostics & Network delay, internet dependency and data-sharing concerns \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Existing System and Limitations (2/3)}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Existing approach} & \textbf{Limitation} \\
+\midrule
+Offline optimisation or RL & Mostly dyno or simulation; no hard safety limits or rollback \\
+Rule-only CAN intrusion detection & Detects known patterns only; Member 2 rule baseline: 9.53\% false alarms \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Existing System and Limitations (3/3)}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Existing approach} & \textbf{Limitation} \\
+\midrule
+Separate diagnostic and calibration tools & No common fault-to-calibration handoff, authorization or audit trail \\
+Manual ECU writes & Unsafe-write risk; no mandatory read-back or automatic recovery \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Research Gap (1/3)}
+\begin{itemize}
+\setlength\itemsep{0.75em}
+\item \textbf{Reactive diagnosis:} OBD-II DTCs and fixed thresholds miss subtle early anomalies; HCRL injected faults are valid CAN frames that raise no DTC
+\item \textbf{Generalization:} detectors trained on normal windows drift across sessions; PCA false alarms rise to 25.8\% on an independent normal recording
+\item \textbf{Edge constraints:} models must stay small and fast; offline PCA scores in 0.0006 ms/window, but edge hardware latency is untested
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Research Gap (2/3)}
+\begin{itemize}
+\setlength\itemsep{0.75em}
+\item \textbf{Static calibration:} maps remain fixed after deployment; dyno calibration is expensive and does not adapt to wear or fuel quality
+\item \textbf{Fragmented workflow:} acquisition, diagnosis, calibration, safety and audit are handled by separate tools
+\item \textbf{Safety boundary:} few systems enforce hard A2L bounds, ASIL authorization, read-back and rollback before ECU writes
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Research Gap (3/3)}
+\begin{itemize}
+\setlength\itemsep{0.6em}
+\item \textbf{Audit trail:} no end-to-end record links a diagnosed fault, recommended change, safety decision and read-back result
+\item \textbf{Missing labels:} HCRL covers injected CAN attacks only; mechanical and sensor fault classes need separate validation data
+\item \textbf{Bench-to-vehicle transfer:} published results rely on dyno, simulation or cloud data; no reproducible offline-to-bench ECU workflow
+\end{itemize}
+\vspace{0.25em}\begin{alertblock}{}\centering Gap: predictive diagnosis and safety-bounded calibration in one auditable edge framework\end{alertblock}
+\end{frame}
+
+\begin{frame}[c]{Related Work (1/7)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{3.4cm} L{3.4cm} Y}
+\toprule
+\textbf{Work} & \textbf{Focus and method} & \textbf{Key result} & \textbf{Limitation} \\
+\midrule
+Chan et al., 2025 & DNN surrogate with SHGO and SLSQP & 2.80\% torque MAE; $+41.36\%$ torque & Offline only; needs dyno data \\
+Huang et al., 2026 & CPO, NSWOA and Gaussian process regression & $R^2>0.98$; NOx cut by $67.1\%$ & Static offline lookup; no adaptation \\
+Lubis et al., 2025 & EKF and rule-based hybrid control & $+8.2\%$ fuel efficiency on ARM MCU & No self-learning or diagnostics \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work (2/7)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{3.4cm} L{3.4cm} Y}
+\toprule
+\textbf{Work} & \textbf{Focus and method} & \textbf{Key result} & \textbf{Limitation} \\
+\midrule
+Mariprasath et al., 2026 & RNN, LSTM and CNN models & $96.4\%$ battery SOH accuracy & Heavy LSTM; no calibration feedback \\
+Maldonado et al., 2024 & Model-free DQN and PPO RL & $-24\%$ cyclic variability; $+1.33\%$ efficiency & No hard safety bounds; high compute \\
+Meli et al., 2025 & B\'ezier surface fitting and nonlinear least squares & $-60\%$ calibration time; $R^2=0.9385$ & Static maps; no diagnostics \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work (3/7)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{3.4cm} L{3.4cm} Y}
+\toprule
+\textbf{Work} & \textbf{Focus and method} & \textbf{Key result} & \textbf{Limitation} \\
+\midrule
+Ullrich et al., 2026 & Random Forest and lightweight GNN & Bus faults detected within 12 ms & High central compute; no actuation \\
+Sharma et al., 2025 & DDPG with control barrier functions & Zero constraint violations over 10,000 cycles & High latency; no diagnosis \\
+Zhu \& Lou, 2025 & Actor-Critic RL with explicit MPC & Sub-5 ms loops on ARM Cortex-R5 & Complex validation; no anomaly checks \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work (4/7)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{3.4cm} L{3.4cm} Y}
+\toprule
+\textbf{Work} & \textbf{Focus and method} & \textbf{Key result} & \textbf{Limitation} \\
+\midrule
+Hildisch et al., 2025 & SAC with projection safety filters & $+11.4\%$ transient torque; 100\% safe & Manual filter setup; no classification \\
+Turek et al., 2025 & CNN-1D and temporal convolution & $98.1\%$ precision; 15 ms on Edge TPU & Costly vibration sensors; no calibration \\
+Kampmeier et al., 2025 & Compact transformer with pruning & $+4.2\%$ F1 with 40\% fewer parameters & Heavy matrix work for MCUs; passive \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work (5/7)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{3.4cm} L{3.4cm} Y}
+\toprule
+\textbf{Work} & \textbf{Focus and method} & \textbf{Key result} & \textbf{Limitation} \\
+\midrule
+Siva Prasad et al., 2026 & Physics-informed neural networks & $-70\%$ training data; $<1.5^{\circ}$C error & Slow convergence; higher latency \\
+Hamadeh et al., 2025 & Federated averaging with differential privacy & $+18\%$ fleet fault classification & High bandwidth and sync complexity \\
+De Vincenzi et al., 2025 & Deep autoencoders and isolation forest & $99.2\%$ injection and spoofing detected & High novel-drive false alarms; no remedy \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work (6/7)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{3.4cm} L{3.4cm} Y}
+\toprule
+\textbf{Work} & \textbf{Focus and method} & \textbf{Key result} & \textbf{Limitation} \\
+\midrule
+Farimani et al., 2026 & Deep deterministic policy gradient & $+3.5\%$ torque without extra knock & Policy-drift damage risk; high-freq sensor \\
+Aksen \& Dupont, 2025 & Transfer learning with ResNet-18 & $-75\%$ data for new engine variants & Negative transfer; offline fine-tuning \\
+Hodgson \& Wang, 2025 & INT8 MobileNetV3 on edge TPU & 2.1 ms/frame under 1.5 W & $2.3\%$ accuracy drop; no actuation \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work (7/7)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{3.4cm} L{3.4cm} Y}
+\toprule
+\textbf{Work} & \textbf{Focus and method} & \textbf{Key result} & \textbf{Limitation} \\
+\midrule
+Reiter et al., 2026 & 1D SimCLR and masked autoencoders & $+8.4\%$ over supervised with $<5\%$ labels & Heavy raw data and pre-training \\
+Sawant et al., 2026 & Particle filters and hybrid physics-ML twins & Failure predicted 50 h early; $92.5\%$ CI & Cloud offloading; not for microsecond control \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work -- Comparison with Existing Approaches (1/3)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{5.4cm} Y}
+\toprule
+\textbf{Aspect} & \textbf{Existing literature / old approach} & \textbf{Elyndra (proposed)} \\
+\midrule
+Diagnosis & DTC or fixed threshold, or one offline detector; De Vincenzi et al.\ report 99.2\% attack detection but high false alarms on novel driving & Rule baseline plus four detectors on CAN window features; leave-one-recording-out PCA PR-AUC 0.9999, recall 99.8\%, false alarms 1.5\% \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work -- Comparison with Existing Approaches (2/3)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{5.4cm} Y}
+\toprule
+\textbf{Aspect} & \textbf{Existing literature / old approach} & \textbf{Elyndra (proposed)} \\
+\midrule
+Calibration & Static lookup maps, dyno optimisation or unbounded RL policies (Meli et al.; Maldonado et al.) & ECU-agnostic fault-to-calibration candidates, offline simulation and guarded XCP write \\
+Safety and audit & Safety filters only in simulation or research code; no ASIL authorization, read-back, rollback or audit path & Safety gate with bounds, rate, concurrency and ASIL checks; five authorization levels, read-back, rollback and JSON audit log \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Related Work -- Comparison with Existing Approaches (3/3)}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{>{\bfseries}L{2.3cm} L{5.4cm} Y}
+\toprule
+\textbf{Aspect} & \textbf{Existing literature / old approach} & \textbf{Elyndra (proposed)} \\
+\midrule
+Deployment & Cloud, dyno or central controller; heavy LSTM/GNN models; edge TPU prototypes only & Offline Python MVP plus C++17/C11 embedded library; virtual CAN/XCP tested; bench validation pending \\
+Validation and integration & Mostly offline, synthetic or single-platform data; diagnostics and calibration handled by separate tools & HCRL normal/attack logs, independent-session test and synthetic fault injection; module interfaces defined, team integration ongoing \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\section[Proposed Solution]{Proposed Solution}
+
+\begin{frame}[c]{Proposed Solution}
+	\centering
+	\resizebox{0.96\textwidth}{!}{%
+		\begin{tikzpicture}[
+			box/.style={pjbox, text width=3.15cm, minimum height=1.15cm, font=\scriptsize}
+			]
+			\node[box] (acq)  at (0, 1.9)   {\textbf{1. CAN Acquisition}\\live/virtual CAN, CSV, HCRL\\DBC decode};
+			\node[box] (pre)  at (4.4, 1.9) {\textbf{2. Preprocessing}\\validate, filter, standardize\\1 s feature windows};
+			\node[box] (diag) at (8.8, 1.9) {\textbf{3. Diagnosis}\\rules + 4 anomaly models\\XGBoost classifier prototype};
+
+			\node[box] (rec)  at (8.8, -0.4) {\textbf{4. Recommendation}\\config-driven candidate\\+ offline simulation};
+			\node[box] (gate) at (4.4, -0.4) {\textbf{5. Safety Gate}\\bounds, rate, ASIL, auth\\audit log};
+			\node[box] (xcp)  at (0, -0.4)   {\textbf{6. Guarded XCP Write}\\bounds + auth check, read-back\\rollback on mismatch};
+
+			\draw[pjarrow] (acq.east) -- (pre.west);
+			\draw[pjarrow] (pre.east) -- (diag.west);
+			\draw[pjarrow] (diag.south) -- (rec.north);
+			\draw[pjarrow] (rec.west) -- (gate.east);
+			\draw[pjarrow] (gate.west) -- (xcp.east);
+		\end{tikzpicture}%
+	}
+	\par\vspace{0.5em}\footnotesize Stages 1--5 are Python modules in the repository; stage 6 is tested with VirtualTransport. Bench ECU validation is pending.
+\end{frame}
+
+\begin{frame}[c]{Novel Features}
+\begin{itemize}
+\setlength\itemsep{0.75em}
+\item \textbf{Per-ECU fault-to-calibration mapping:} engine loads candidate parameters from JSON/A2L-style configuration; default map is empty and hardware faults are rejected
+\item \textbf{Safety gate before every write:} checks parameter bounds, maximum delta, concurrency limit, ASIL authorization level and records every event in an audit log
+\item \textbf{Read-back and rollback:} XCP client verifies each written value; a mismatch or failed write triggers RecoveryManager rollback to the baseline snapshot
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Comparison with Existing Systems (1/5)}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{L{2.6cm} X X}
+\toprule
+\textbf{Feature} & \textbf{Existing} & \textbf{Elyndra} \\
+\midrule
+Data input and quality & OBD-II DTCs or a fixed dataset; quality seldom reported & CAN, CSV and HCRL readers; DBC decode, frame validation, duplicate/out-of-order warnings, signal-quality watchdog \\
+Detection & DTC or fixed threshold & Rule baseline plus four anomaly detectors on CAN window features; PCA selected (PR-AUC 0.9999, recall 99.8\%, false alarms 1.5\%) \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Comparison with Existing Systems (2/5)}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{L{2.6cm} X X}
+\toprule
+\textbf{Feature} & \textbf{Existing} & \textbf{Elyndra} \\
+\midrule
+Generalization & Single-session evaluation or none & Leave-one-recording-out and independent-session tests; PCA false alarms 25.8\% on an independent normal recording \\
+Calibration & Static or offline maps & ECU-agnostic JSON/A2L-style configs; default map empty, hardware faults rejected, bounded recommendation with offline simulation \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Comparison with Existing Systems (3/5)}
+\small
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{L{2.6cm} X X}
+\toprule
+\textbf{Feature} & \textbf{Existing} & \textbf{Elyndra} \\
+\midrule
+Safety & Manual or absent & Safety gate checks bounds, maximum delta, concurrency limit and ASIL level \\
+Authorization & Ad hoc or none & Five authorization levels with written reason and audit record \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Comparison with Existing Systems (4/5)}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{L{2.6cm} X X}
+\toprule
+\textbf{Feature} & \textbf{Existing} & \textbf{Elyndra} \\
+\midrule
+Verification and recovery & Often none & Read-back after each XCP write; baseline snapshot and automatic rollback on mismatch \\
+Deployment & Cloud, dyno or offline PC & Offline Python MVP plus C++17/C11 embedded library; virtual CAN/XCP tested \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Comparison with Existing Systems (5/5)}
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{L{2.6cm} X X}
+\toprule
+\textbf{Feature} & \textbf{Existing} & \textbf{Elyndra} \\
+\midrule
+Integration & Separate tools & Defined module interfaces and vehicle pipeline; full team integration ongoing \\
+Testing and validation & Dyno or simulation only & Unit tests (including 27 Member 3 tests), regression runner, HCRL benchmarks and mock demo; physical bench pending \\
+\bottomrule
+\end{tabularx}
+\par\vspace{0.5em}\centering\small Implemented pieces are unit-tested or demonstrated with mock inputs; bench ECU and physical CAN validation remain pending.
+\end{frame}
+
+\begin{frame}[c]{Feasibility}
+\begin{itemize}
+\setlength\itemsep{0.75em}
+\item Open-source stack only: Python 3.12, NumPy, pandas, scikit-learn, python-can, cantools, pydantic, pytest and C++17/C11
+\item Runs offline on Ubuntu Linux; deterministic mock demo exercises CAN decode, anomaly scoring, calibration, safety gate and OOD pipeline
+\item Virtual CAN and virtual XCP transport allow software validation without a road vehicle
+\item HCRL normal/attack logs plus synthetic fault injection provide initial training and test data
+\end{itemize}
+\end{frame}
+
+\section[Architecture]{System Architecture}
+
+\begin{frame}[c]{System Architecture -- Detailed View}
+	\centering
+	\resizebox{0.96\textwidth}{!}{%
+		\begin{tikzpicture}[
+			box/.style={pjbox, text width=2.7cm, minimum height=1.05cm},
+			hdr/.style={font=\scriptsize\bfseries, align=center}
+			]
+			\node[hdr] at (0, 3.85) {1. Vehicle Sensor Layer};
+			\node[hdr] at (3.9, 3.85) {2. Edge Acquisition};
+			\node[hdr] at (7.8, 3.85) {3. Predictive ML Layer};
+			\node[hdr] at (11.7, 3.85) {4. Output \& Control};
+
+			\node[box] (s1) at (0, 2.8) {Engine Sensors\\(knock, O2, MAP, MAF)};
+			\node[box] (can) at (0, 1.4) {CAN / OBD-II\\Interface};
+			\node[box] (s2) at (0, 0.0) {Thermal \& Speed\\(ECT, EGT, RPM, speed)};
+
+			\node[box] (filt) at (3.9, 2.8) {Signal Filtering\\(Low-Pass \& EKF)};
+			\node[box] (win) at (3.9, 1.4) {Sliding Window \&\\Normalization};
+			\node[box] (feat) at (3.9, 0.0) {Feature Extraction\\(FFT / RMS)};
+
+			\node[box] (ae) at (7.8, 2.8) {Autoencoder\\(anomaly detection)};
+			\node[box] (lstm) at (7.8, 1.4) {LSTM / 1D-CNN\\(fault forecasting)};
+			\node[box] (rl) at (7.8, 0.0) {Surrogate DNN \&\\RL Calibration Agent};
+
+			\node[box] (hmi) at (11.7, 2.8) {Diagnostic Alerts \&\\Maintenance Reports};
+			\node[box] (sev) at (11.7, 1.4) {Severity Scoring \&\\RUL Estimation};
+			\node[box] (cbf) at (11.7, 0.0) {Safety Envelope \&\\ECU Actuation};
+
+			\draw[pjarrow] (s1.south) -- (can.north);
+			\draw[pjarrow] (s2.north) -- (can.south);
+			\draw[pjarrow] (can.east) -- (1.95, 1.4) |- (filt.west);
+			\draw[pjarrow] (filt.south) -- (win.north);
+			\draw[pjarrow] (win.south) -- (feat.north);
+
+			\draw[thick, draw=black] (feat.east) -- (5.85, 0.0);
+			\draw[pjarrow] (5.85, 0.0) |- (ae.west);
+			\draw[pjarrow] (5.85, 0.0) |- (lstm.west);
+			\draw[pjarrow] (5.85, 0.0) -- (rl.west);
+
+			\draw[pjarrow] (ae.east) -- (9.75, 2.8) |- ([yshift=0.18cm]sev.west);
+			\draw[pjarrow] (lstm.east) -- (sev.west);
+			\draw[pjarrow] (rl.east) -- (cbf.west);
+
+			\draw[pjarrow] (sev.north) -- (hmi.south);
+			\draw[pjarrow] (sev.south) -- (cbf.north);
+
+			\draw[pjarrow] (cbf.south) -- (11.7, -0.95) -- (-1.85, -0.95) |- (can.west);
+			\node[font=\scriptsize, align=center] at (5.0, -1.28)
+			{telemetry feedback \& safety-bounded calibration adjustments (AFR, boost, ignition timing)};
+		\end{tikzpicture}
+	}
+\end{frame}
+
+\begin{frame}[c]{Process Flow Diagram}
+	\centering
+	\resizebox{0.95\textwidth}{!}{%
+		\begin{tikzpicture}[
+			box/.style={pjbox, text width=2.55cm, minimum height=1.0cm},
+			dec/.style={diamond, aspect=2.0, draw=black, fill=blue!10, text width=1.95cm, align=center, inner sep=1pt, font=\scriptsize}
+			]
+			\node[box] (n1) at (0, 1.9)    {Engine Ignition\\\& System Init};
+			\node[box] (n2) at (3.9, 1.9)  {Read Sensor\\Telemetry\\(OBD-II / CAN)};
+			\node[box] (n3) at (7.8, 1.9)  {Edge Filtering\\\& Feature\\Extraction};
+			\node[box] (n4) at (11.7, 1.9) {Predictive ML\\Inference\\(AE + LSTM)};
+
+			\node[dec] (n5) at (11.7, -0.5) {Anomaly\\Detected?};
+			\node[box] (n6) at (7.8, -0.5)  {Compute\\Severity Score\\\& Fault Class};
+			\node[box] (n7) at (3.9, -0.5)  {Generate Alert\\\& Maintenance\\Report};
+			\node[box] (n8) at (0, -0.5)    {Safety Envelope\\Check \& ECU\\Feedback};
+
+			\draw[pjarrow] (n1.east) -- (n2.west);
+			\draw[pjarrow] (n2.east) -- (n3.west);
+			\draw[pjarrow] (n3.east) -- (n4.west);
+			\draw[pjarrow] (n4.south) -- (n5.north);
+
+			\draw[pjarrow] (n5.west) -- node[above, font=\scriptsize] {Yes} (n6.east);
+			\draw[pjarrow] (n6.west) -- (n7.east);
+			\draw[pjarrow] (n7.west) -- (n8.east);
+
+			\draw[pjarrow] (n5.south) -- (11.7, -1.7) -- node[above, font=\scriptsize] {No (Normal State)} (0, -1.7) -- (n8.south);
+
+			\draw[pjarrow] (n8.west) -- (-1.85, -0.5) -- (-1.85, 2.85) -- node[above, font=\scriptsize] {continuous real-time telemetry loop} (3.9, 2.85) -- (n2.north);
+		\end{tikzpicture}
+	}
+\end{frame}
+
+\begin{frame}[c]{Data Flow Diagram -- Level 1}
+	\centering
+	\resizebox{0.95\textwidth}{!}{%
+		\begin{tikzpicture}[x=1.4cm,y=1.2cm,
+			box/.style={pjbox, text width=2.65cm, minimum height=0.95cm},
+			store/.style={pjstore, text width=2.7cm, minimum height=0.75cm}
+			]
+			\node[box]   (sens) at (0, 1.45)   {Vehicle\\Sensor Layer};
+			\node[box]   (p1)   at (4.3, 1.45) {\textbf{1.0} Edge Acquisition\\\& Preprocessing};
+			\node[box]   (p2)   at (8.6, 1.45) {\textbf{2.0} Predictive ML\\Model Layer};
+			\node[store] (d1)   at (8.6, 2.95) {D1: Feature \& Model Store};
+
+			\node[box]   (ecu)  at (0, -0.75)   {Primary ECU\\Actuation};
+			\node[box]   (p4)   at (4.3, -0.75) {\textbf{4.0} Safety Envelope\\\& RL Agent};
+			\node[box]   (p3)   at (8.6, -0.75) {\textbf{3.0} Diagnostic\\Output Layer};
+			\node[store] (d2)   at (12.6, -0.75) {D2: Diagnostic Log Store};
+			\node[box]   (hmi)  at (8.6, -2.25) {Driver / Technician\\Interface};
+
+			\draw[pjarrow] (sens.east) -- node[above, font=\scriptsize] {raw telemetry} (p1.west);
+			\draw[pjarrow] (p1.east)   -- node[above, font=\scriptsize] {feature vectors} (p2.west);
+			\draw[Stealth-Stealth, thick, draw=black] (p2.north) -- node[right, font=\scriptsize] {weights} (d1.south);
+
+			\draw[pjarrow] (p2.south)  -- node[right, font=\scriptsize] {predictions} (p3.north);
+			\draw[pjarrow] (p3.east)   -- node[above, font=\scriptsize] {fault logs} (d2.west);
+			\draw[pjarrow] (p3.south)  -- node[right, font=\scriptsize] {alerts \& reports} (hmi.north);
+
+			\draw[pjarrow] (p3.west)   -- node[above, font=\scriptsize] {severity state} (p4.east);
+			\draw[pjarrow] (p4.west)   -- node[above, font=\scriptsize] {bounded trims} (ecu.east);
+		\end{tikzpicture}
+	}
+\end{frame}
+
+\begin{frame}[c]{Use Case Diagram}
+	\centering
+	\resizebox{!}{0.77\textheight}{%
+		\tikzset{stick/.pic={\draw[thick] (0,.35) circle (.11);
+			\draw[thick] (0,.24)--(0,-.1) (-.22,.1)--(.22,.1) (-.18,-.4)--(0,-.1)--(.18,-.4);}}
+		\begin{tikzpicture}[y=1.3cm,
+			usecase/.style={pjbox, rounded corners=10pt, text width=3.5cm, minimum height=0.76cm},
+			actorbox/.style={pjbox, text width=2.6cm, minimum height=1.0cm}
+			]
+			\draw[draw=black, rounded corners=4pt, fill=blue!3] (-3.0, -2.8) rectangle (3.0, 2.7);
+			\node[font=\footnotesize\bfseries] at (0, 2.35) {AI-Based Intelligent ECU Extension};
+
+			\node[usecase] (uc1) at (0, 1.55)  {Acquire \& Filter Sensor Telemetry};
+			\node[usecase] (uc2) at (0, 0.55)  {Detect Anomalies \& Forecast Faults};
+			\node[usecase] (uc3) at (0, -0.45) {Monitor Real-Time Severity Alerts};
+			\node[usecase] (uc4) at (0, -1.38) {Generate Maintenance Reports};
+			\node[usecase] (uc5) at (0, -2.25) {Perform Safe Adaptive Calibration};
+
+			\draw[-Stealth, dashed, thick, draw=black] (uc2.north) -- node[right, font=\scriptsize] {$\ll\text{include}\gg$} (uc1.south);
+			\draw[-Stealth, dashed, thick, draw=black] (uc3.north) -- node[right, font=\scriptsize] {$\ll\text{include}\gg$} (uc2.south);
+
+			\foreach \n/\x/\y/\t in {driver/-5.5/0.55/{Vehicle Owner},
+				tech/-5.5/-1.38/Technician, sensors/5.5/1.55/Vehicle Sensors,
+				ecu/5.5/-1.38/Primary ECU}{
+				\node[minimum width=8mm, minimum height=9mm,
+				label={[font=\scriptsize]below:\t}] (\n) at (\x,\y) {};
+				\pic at (\x,\y) {stick};
+			}
+
+			\draw[pjarrow] (driver.east)  -- ([yshift=0.08cm]uc3.west);
+			\draw[pjarrow] (tech.east)    -- ([yshift=-0.08cm]uc3.west);
+			\draw[pjarrow] (tech.east)    -- (uc4.west);
+
+			\draw[pjarrow] (sensors.west) -- (uc1.east);
+			\draw[pjarrow] (ecu.west)     -- ([yshift=-0.1cm]uc1.east);
+			\draw[pjarrow] (ecu.west)     -- (uc5.east);
+		\end{tikzpicture}
+	}
+\end{frame}
+
+\section[Tech Stack]{Technology Stack}
+
+\begin{frame}[c]{Technology Stack (1/3)}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{L{3.1cm} X}
+\toprule
+\textbf{Layer} & \textbf{Tools and libraries} \\
+\midrule
+Runtime and OS & Python 3.12, NumPy, pandas on Ubuntu Linux; C++17/C11 with CMake; PREEMPT\_RT and isolcpus planned \\
+CAN acquisition & python-can, cantools, bitstruct, SocketCAN (virtual tested); dbcppp and gs\_usb/PEAK planned \\
+Virtual ECU and simulation & VirtualTransport, Simulator, mock demo, EcuBus-Pro and Vector XCPlite \\
+Datasets and features & HCRL CSV/text logs, generic CSV, DBC, 1 s and 100 ms windows, synthetic fault injection \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Technology Stack (2/3)}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{L{3.1cm} X}
+\toprule
+\textbf{Layer} & \textbf{Tools and libraries} \\
+\midrule
+ML diagnosis & scikit-learn (Isolation Forest, One-Class SVM, PCA, Autoencoder), joblib, XGBoost; MAPIE planned \\
+Edge inference & Offline PCA scoring 0.0006 ms/window; joblib artifacts; ONNX Runtime export planned \\
+Calibration and XCP & pyXCP, udsoncan, pydantic v2, EcuBus-Pro, XCPlite, A2L-derived JSON configs, CRC-16 \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Technology Stack (3/3)}
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{L{3.1cm} X}
+\toprule
+\textbf{Layer} & \textbf{Tools and libraries} \\
+\midrule
+Safety and integration & Safety gate, ASIL authorization, JSON audit log, OOD detector, RecoveryManager, vehicle pipeline \\
+Testing and telemetry & pytest (27 Member 3 tests), regression runner, time.perf\_counter\_ns(), cyclictest, Iceoryx planned \\
+Embedded path & Header C++17 library, C11 safety gate, no exceptions or RTTI, static library build \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Deployment and Standards (1/2)}
+\begin{itemize}
+\setlength\itemsep{0.8em}
+\item Stage 1: offline HCRL datasets and virtual CAN/XCP validated; 24-script regression runner selected (20 verified, 4 new)
+\item Stage 2: physical CAN adapter and bench ECU validation ongoing; SocketCAN vcan0 and a vehicle-specific DBC remain pending
+\item Stage 3: C++17 embedded library built; ONNX export, PREEMPT\_RT Linux, dbcppp and Eclipse Iceoryx planned
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Deployment and Standards (2/2)}
+\begin{itemize}
+\setlength\itemsep{0.9em}
+\item Protocols implemented: Classical CAN (0--8 data bytes), OBD-II, DBC, XCP and UDS; CAN-FD and BLF/ASC/MDF readers not implemented
+\item Standards: ISO 26262, ISO 21434, ISO 14229-1, ASAM XCP and ASAM MCD-2 MC/A2L
+\item Boundary: bench-only calibration; no unvalidated writes to road vehicles
+\end{itemize}
+\end{frame}
+
+\section[Tasks]{Task Distribution}
+
+\begin{frame}[c]{Task Responsibility Matrix}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{l Y L{6.2cm}}
+\toprule
+\textbf{Member} & \textbf{Responsibility} & \textbf{Status} \\
+\midrule
+Member 1 & CAN data acquisition and processing & MVP done; 20+4 tests; physical CAN pending \\
+Member 2 & AI diagnosis and fault detection & PCA selected; classifier validation pending \\
+Member 3 & Calibration and hot calibration & 27 tests pass; C++ library built; bench pending \\
+Member 4 & Safety, generalization and integration & Safety/OOD tested; team integration ongoing \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[c]{Collaboration and Brainstorming}
+\begin{itemize}
+\setlength\itemsep{0.9em}
+\item Decided: safety gate before any ECU write
+\end{itemize}
+\end{frame}
+
+\section[Schedule]{Project Schedule}
+
+\begin{frame}{Gantt Chart -- Planned vs Current Status (Dec 2026)}
+	\centering
+	\resizebox{0.9\textwidth}{!}{%
+		\begin{ganttchart}[
+			vgrid,
+			hgrid,
+			bar/.append style={fill=blue!35},
+			bar progress/.append style={fill=green!65!black},
+			title height=1,
+			y unit chart=0.95cm,
+			bar label font=\normalsize,
+			x unit=1.1cm,
+			progress label text={}
+			]{1}{9}
+			\gantttitle{Project Schedule (Jul 2026 -- Mar 2027)}{9} \\
+			\gantttitlelist{"Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"}{1} \\
+			\ganttbar[progress=100]{Data \& Setup (M1 + M2)}{1}{2} \\
+			\ganttbar[progress=100]{Core Modules (M2 + M3)}{3}{5} \\
+			\ganttbar[progress=60]{Integration \& Testing (M3 + M4)}{6}{7} \\
+			\ganttbar[progress=0]{Evaluation \& Reporting (All)}{8}{9}
+			\ganttlink{elem0}{elem1}
+			\ganttlink{elem1}{elem2}
+			\ganttlink{elem2}{elem3}
+		\end{ganttchart}
+	}
+	\par\vspace{0.35em}\small Current status: data/setup 100\%, core modules 100\%, integration and testing 60\%, evaluation and reporting 0\% (December 2026).
+\end{frame}
+
+\begin{frame}{Planned vs Completed}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Phase} & \textbf{Period} & \textbf{Status} \\
+\midrule
+Data and setup & Jul -- Aug & Completed \\
+Core modules & Sep -- Nov & Completed (Python and C++) \\
+Integration and testing & Dec -- Jan & In progress (about 60\%) \\
+Evaluation and report & Feb -- Mar & Planned \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\section[Progress]{Implementation Progress}
+
+\begin{frame}{Implementation Progress}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabularx}{\textwidth}{X l}
+\toprule
+\textbf{Component} & \textbf{Status} \\
+\midrule
+CAN reader and decoder & Implemented (software MVP) \\
+Anomaly detection & Evaluated (PCA selected) \\
+Calibration and XCP client & Implemented and tested \\
+Safety gate and audit & Implemented (Python and C) \\
+Generalization and OOD & Implemented and unit tested \\
+C++ embedded library & Built (static library) \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{Member 1: CAN Data Pipeline}
+\begin{itemize}
+\setlength\itemsep{0.9em}
+\item Reads live CAN, CSV and HCRL datasets
+\item Validates, filters and decodes frames
+\item Exports 1-second feature windows
+\item 11,140 windows handed to Member 2
+\item HCRL normal run: 988,871 frames, 0 invalid
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Member 2: AI Diagnosis}
+\begin{itemize}
+\setlength\itemsep{0.9em}
+\item Uses 100 ms windows with 56 features
+\item Compared four anomaly detectors
+\item PCA selected for deployment
+\item Checked unreliable signal definitions (DBC)
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Member 3: Calibration}
+\begin{itemize}
+\setlength\itemsep{0.9em}
+\item Recommends values within safe limits
+\item Simulates changes before applying
+\item XCP write with read-back and rollback
+\item 27 unit tests passing
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Member 4: Safety and Integration}
+\begin{itemize}
+\setlength\itemsep{0.9em}
+\item Checks limits and rate of change
+\item Requires authorisation (ASIL)
+\item Keeps an audit log
+\item Monitors after calibration
+\item End-to-end integration ongoing
+\end{itemize}
+\end{frame}
+
+\section[Results]{Interim Results}
+
+\begin{frame}{Test Results}
+\centering
+\shot{screenshot_pytest.png}
+\end{frame}
+
+\begin{frame}{Mock Data Fixture Tests}
+\centering
+\shot{screenshot_mock_tests.png}
+\end{frame}
+
+\begin{frame}{Mock Attack Dataset Quality}
+\centering
+\shot{screenshot_mock_quality.png}
+\end{frame}
+
+\begin{frame}{Mock CAN Decode Pipeline}
+\centering
+\shot{screenshot_mock_pipeline.png}
+\end{frame}
+
+\begin{frame}{Mock Five-Dataset Benchmark}
+\centering
+\shot{screenshot_mock_benchmark.png}
+\end{frame}
+
+\begin{frame}{Raw HCRL Data Download}
+\centering
+\shot{screenshot_data_download.png}
+\end{frame}
+
+\begin{frame}{Raw HCRL Attack Dataset Quality}
+\centering
+\shot{screenshot_raw_quality.png}
+\end{frame}
+
+\begin{frame}{Raw HCRL Pipeline and Model Outputs}
+\centering
+\shot{screenshot_raw_pipeline.png}
+\end{frame}
+
+\begin{frame}{Raw HCRL Five-Dataset Benchmark}
+\centering
+\shot{screenshot_raw_benchmark.png}
+\end{frame}
+
+\begin{frame}[c]{Demo Output -- Mock Data (1/2)}
+\begin{itemize}
+\setlength\itemsep{0.8em}
+\item \textbf{CAN acquisition and DBC decode:} 150 frames processed, valid 150, invalid 0, warnings 0; 100 decoded via DBC, 50 raw unknown-ID frames; throughput 75.8 frames/s
+\item \textbf{1 s window features:} 2 windows, 75 frames and 2 unique IDs each; labels normal
+\item \textbf{Anomaly detection:} Isolation Forest trained on mock normal windows; 4/4 attack windows flagged, 0/4 normal false alarms
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Demo Output -- Mock Data (2/2)}
+\begin{itemize}
+\setlength\itemsep{0.8em}
+\item \textbf{Calibration and safety gate:} lean\_condition recommendation fuel\_injector\_scaling 1.00 to 1.05; offline simulation passed; 9 safety checks passed; package approved; hardware fault rejected
+\item \textbf{OOD and vehicle pipeline:} in-distribution batch completed and safety approved; out-of-distribution batch rejected; hardware fault diagnosis rejected by safety validation
+\item \textbf{Overall:} all four Python subsystems executed with mock inputs and reported PASS (run 2026-12-29)
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Performance: CAN Pipeline (1/2)}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{X r}
+\toprule
+\textbf{Measure (offline, original result)} & \textbf{Result} \\
+\midrule
+HCRL normal frames processed & 988,871 \\
+Processing time & 5.932 s \\
+Valid / invalid frames & 988,871 / 0 \\
+Duplicate / out-of-order warnings & 0 / 0 \\
+Average / maximum latency & 0.0065 / 0.0430 ms \\
+Normal dataset throughput & 166,688 frames/s \\
+\bottomrule
+\end{tabularx}
+\par\vspace{0.45em}\centering\small Software results, not hardware real-time figures
+\end{frame}
+
+\begin{frame}[c]{Performance: CAN Pipeline (2/2)}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\textwidth}{X r}
+\toprule
+\textbf{Measure (offline, original result)} & \textbf{Result} \\
+\midrule
+Five-dataset frames processed & 17,558,346 \\
+Five-dataset throughput & 130,198 frames/s \\
+DBC / output logging & not configured / disabled \\
+Selected regression scripts & 24 (20 verified, 4 new) \\
+Virtual CAN demo frames & 1000 / 1000 \\
+Mock demo pipeline frames (150 sent) & 150 valid, 100 decoded, 50 raw \\
+\bottomrule
+\end{tabularx}
+\par\vspace{0.45em}\centering\small Software results, not hardware real-time figures
+\end{frame}
+
+\begin{frame}{Performance: Anomaly Detection}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{X r r r}
+\toprule
+\textbf{Model} & \textbf{PR-AUC} & \textbf{Recall} & \textbf{False alarms} \\
+\midrule
+Isolation Forest & 0.9931 & 73.2\% & 1.4\% \\
+One-Class SVM & 0.9997 & 99.6\% & 1.5\% \\
+PCA (selected) & 0.9999 & 99.8\% & 1.5\% \\
+Autoencoder & 0.9999 & 99.7\% & 1.9\% \\
+\bottomrule
+\end{tabularx}
+\par\vspace{1em}\centering Tested on unseen recordings (leave-one-recording-out)
+\end{frame}
+
+\begin{frame}{Limits of Current Results}
+\begin{itemize}
+\setlength\itemsep{0.75em}
+\item HCRL labels are injected CAN attacks, not mechanical faults
+\item PCA false alarms reach 25.8\% on an independent normal recording
+\item Classical CAN only; CAN-FD is not implemented
+\item Virtual CAN tested; physical adapter and SocketCAN vcan0 not verified
+\item DBC files are synthetic; vehicle-specific DBC needed
+\item Fault classifier still needs validation on labelled data
+\end{itemize}
+\end{frame}
+
+\section[Version Control]{Version Control}
+
+\begin{frame}{GitHub Activity}
+\centering
+\texttt{github.com/Lunarmist-byte/Elyndra}\par\vspace{0.6em}
+\shot{screenshot_gitlog.png}
+\end{frame}
+
+\section[Challenges]{Challenges and Solutions}
+
+\begin{frame}{Challenges and Solutions}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{X X}
+\toprule
+\textbf{Challenge} & \textbf{Solution} \\
+\midrule
+Unsafe ECU writes & Safety gate and rollback \\
+ECU-specific values & Load from A2L / JSON \\
+XCP waiting forever & Timeouts added \\
+Duplicate attack-free data & Flagged; split by recording \\
+Unreliable signal definitions & Checked before use \\
+\bottomrule
+\end{tabularx}
+\end{frame}
+
+\section[Future Work]{Future Work}
+
+\begin{frame}[c]{Future Work (1/2)}
+\begin{itemize}
+\setlength\itemsep{0.8em}
+\item Connect all four modules through the defined interfaces: CAN acquisition, AI diagnosis, OOD/safety and calibration
+\item Validate the fault classifier and multi-ECU fault-to-calibration mappings on labelled mechanical, sensor and wiring fault data
+\item Connect the safety gate to the XCP write path; validate post-calibration monitoring, read-back and bench rollback
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Future Work (2/2)}
+\begin{itemize}
+\setlength\itemsep{0.8em}
+\item Run bench ECU hot calibration, physical CAN adapter and SocketCAN vcan0 tests with a vehicle-specific DBC
+\item Complete cross-vehicle evaluation and add MAPIE conformal prediction and ONNX Runtime export
+\item Measure edge inference latency and memory on target hardware; complete the final validation and performance report
+\end{itemize}
+\end{frame}
+
+\begin{frame}[c]{Future Work -- Adaptive Calibration Loop (Long-Term)}
+	\centering
+	\begin{tikzpicture}[
+		box/.style={pjbox, text width=4.2cm, minimum height=1.5cm, font=\small}
+		]
+		\node[box] (rl) at (0, 2.4) {\textbf{RL Calibration Agent}\\(learns from operational data)};
+		\node[box] (safety) at (6.2, 2.4) {\textbf{Safety Envelope}\\(bounds each adjustment)};
+		\node[box] (ecu) at (3.1, 0) {\textbf{ECU Actuation}\\(AFR, boost, ignition timing)};
+
+		\draw[pjarrow] (rl.east) -- (safety.west);
+		\draw[pjarrow] (safety.south) -- (ecu.north east);
+		\draw[pjarrow] (ecu.west) -| (rl.south) node[pos=0.72, left=3pt, align=center, font=\footnotesize] {telemetry\\feedback};
+	\end{tikzpicture}
+\end{frame}
+
+\section[Conclusion]{Conclusion}
+
+\begin{frame}{Conclusion}
+\begin{itemize}
+\setlength\itemsep{0.9em}
+\item Current diagnostics are reactive and separate
+\item Elyndra links diagnosis with safe calibration
+\item Core software modules are working
+\item Next: integration and bench validation
+\end{itemize}
+\end{frame}
+
+\begin{frame}{References (1/4)}
+\begin{enumerate}
+\setcounter{enumi}{0}
+\item Chan et al., ``A Predictive Model for Turbocharged Engine Calibration Through DNN,'' ACM AICCC, 2025.
+\item Huang et al., ``Dual-Fuel Engine Optimization,'' Processes (MDPI), 2026.
+\item Lubis et al., ``Adaptive HEV Control via Embedded Gradient Estimation,'' Zero: Jurnal Sains, 2025.
+\item Mariprasath et al., ``System-Level AI Diagnostics in Electric Mobility,'' Energy Exploration \& Exploitation, 2026.
+\item Maldonado et al., ``Reinforcement Learning for Combustion Instability Control,'' Int. J. Engine Res., 2024.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{References (2/4)}
+\begin{enumerate}
+\setcounter{enumi}{5}
+\item Meli et al., ``Pre-Calibration of Look-Up Tables Using B\'ezier Surfaces,'' Applied Energy, 2025.
+\item Ullrich et al., ``AI-Driven Powertrain and Diagnostic Architectures,'' IEEE Access, 2026.
+\item Sharma et al., ``Safe RL Control for Hydrogen Dual-Fuel Engines,'' IFAC PapersOnLine, 2025.
+\item Zhu \& Lou, ``Embedded Execution of RL Integrated with Simplified MPC,'' Procedia Computer Science, 2025.
+\item Hildisch et al., ``On-Board RL with Integrated Safety Filters,'' arXiv, 2025.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{References (3/4)}
+\begin{enumerate}
+\setcounter{enumi}{10}
+\item Turek et al., ``Edge Multi-Sensor Fusion for Diagnostics,'' IEEE TII, 2025.
+\item Kampmeier et al., ``Light-Weight Transformer Networks for Vehicle Telemetry,'' SAE Int. J., 2025.
+\item Siva Prasad et al., ``Physics-Informed Neural Networks for Engine Thermal Tracking,'' MSSP, 2026.
+\item Hamadeh et al., ``Federated Learning for Distributed Fleet Diagnostics,'' IEEE TVT, 2025.
+\item De Vincenzi et al., ``Real-Time Anomaly Detection in CAN-Bus Telemetry,'' Computers \& Security, 2025.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}{References (4/4)}
+\begin{enumerate}
+\setcounter{enumi}{15}
+\item Farimani et al., ``Adaptive Knock Control via Deep RL,'' Control Engineering Practice, 2026.
+\item Aksen \& Dupont, ``Transfer Learning for Multi-Vehicle Engine Calibration,'' Expert Systems with Applications, 2025.
+\item Hodgson \& Wang, ``Edge TPUs for OBD-II Predictive Maintenance,'' Microprocessors and Microsystems, 2025.
+\item Reiter et al., ``Self-Supervised Learning for Unlabeled Vehicle Sensor Data,'' Neural Computing and Applications, 2026.
+\item Sawant et al., ``Digital Twin Framework for Engine Remaining Useful Life,'' Reliability Engineering \& System Safety, 2026.
+\end{enumerate}
+\end{frame}
+
+\begin{frame}
+	\centering
+	\Huge \textbf{Thank You}\\[0.7em]
+	\Large Questions \& Answers (Q\&A)
+\end{frame}
+
+\end{document}

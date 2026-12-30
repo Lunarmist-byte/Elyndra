@@ -1,0 +1,1487 @@
+{
+ "0x2": {
+  "n_frames": 520386,
+  "period_ms": 10.819,
+  "period_p01_ms": 7.605,
+  "period_p99_ms": 12.397,
+  "jitter_std_ms": 1.224,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   10,
+   15,
+   255
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   11,
+   16,
+   176
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.225,
+   1.897,
+   49.77
+  ],
+  "n_unique_payloads": 176,
+  "win_count_mean": 9.9,
+  "win_count_std": 0.552,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0xa0": {
+  "n_frames": 52108,
+  "period_ms": 99.943,
+  "period_p01_ms": 98.295,
+  "period_p99_ms": 101.536,
+  "jitter_std_ms": 0.396,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   75,
+   126,
+   0,
+   8,
+   0,
+   29,
+   2,
+   0
+  ],
+  "byte_max": [
+   107,
+   136,
+   252,
+   12,
+   0,
+   33,
+   2,
+   0
+  ],
+  "byte_unique": [
+   33,
+   11,
+   64,
+   5,
+   1,
+   5,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.218,
+   0.045,
+   14.009,
+   0.042,
+   0.0,
+   0.013,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 7383,
+  "win_count_mean": 1.002,
+  "win_count_std": 0.04,
+  "win_count_p999": 2.0,
+  "win_count_max": 2
+ },
+ "0xa1": {
+  "n_frames": 52053,
+  "period_ms": 99.943,
+  "period_p01_ms": 98.295,
+  "period_p99_ms": 101.533,
+  "jitter_std_ms": 0.396,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   110,
+   131,
+   0,
+   0,
+   29,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   139,
+   142,
+   0,
+   0,
+   41,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   30,
+   12,
+   1,
+   1,
+   13,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.268,
+   0.067,
+   0.0,
+   0.0,
+   0.102,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 823,
+  "win_count_mean": 1.001,
+  "win_count_std": 0.036,
+  "win_count_p999": 2.0,
+  "win_count_max": 2
+ },
+ "0x130": {
+  "n_frames": 519529,
+  "period_ms": 10.027,
+  "period_p01_ms": 7.796,
+  "period_p99_ms": 12.204,
+  "jitter_std_ms": 1.232,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   127,
+   0,
+   255,
+   0,
+   127,
+   0,
+   0
+  ],
+  "byte_max": [
+   255,
+   128,
+   0,
+   255,
+   255,
+   128,
+   15,
+   255
+  ],
+  "byte_unique": [
+   57,
+   2,
+   1,
+   1,
+   189,
+   2,
+   16,
+   256
+  ],
+  "byte_mean_abs_step": [
+   4.798,
+   0.007,
+   0.0,
+   0.0,
+   51.599,
+   0.169,
+   1.899,
+   85.223
+  ],
+  "n_unique_payloads": 45830,
+  "win_count_mean": 9.884,
+  "win_count_std": 0.614,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x131": {
+  "n_frames": 518903,
+  "period_ms": 10.037,
+  "period_p01_ms": 7.794,
+  "period_p99_ms": 12.208,
+  "jitter_std_ms": 1.232,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   127,
+   0,
+   0,
+   1,
+   126,
+   0,
+   0
+  ],
+  "byte_max": [
+   251,
+   128,
+   0,
+   0,
+   255,
+   127,
+   15,
+   255
+  ],
+  "byte_unique": [
+   31,
+   2,
+   1,
+   1,
+   141,
+   2,
+   16,
+   256
+  ],
+  "byte_mean_abs_step": [
+   77.548,
+   0.301,
+   0.0,
+   0.0,
+   10.284,
+   0.002,
+   1.901,
+   80.983
+  ],
+  "n_unique_payloads": 24925,
+  "win_count_mean": 9.872,
+  "win_count_std": 0.66,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x140": {
+  "n_frames": 518201,
+  "period_ms": 10.044,
+  "period_p01_ms": 7.791,
+  "period_p99_ms": 12.209,
+  "jitter_std_ms": 1.232,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   0,
+   2,
+   0,
+   32,
+   0
+  ],
+  "byte_max": [
+   0,
+   0,
+   0,
+   0,
+   36,
+   51,
+   47,
+   255
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   18,
+   25,
+   16,
+   256
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   3.564,
+   14.588,
+   1.902,
+   79.75
+  ],
+  "n_unique_payloads": 1184,
+  "win_count_mean": 9.859,
+  "win_count_std": 0.715,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x153": {
+  "n_frames": 520203,
+  "period_ms": 10.316,
+  "period_p01_ms": 8.09,
+  "period_p99_ms": 11.913,
+  "jitter_std_ms": 0.778,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   33,
+   16,
+   255,
+   0,
+   255,
+   0,
+   0
+  ],
+  "byte_max": [
+   0,
+   33,
+   16,
+   255,
+   0,
+   255,
+   0,
+   0
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 1,
+  "win_count_mean": 9.897,
+  "win_count_std": 0.564,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x18f": {
+  "n_frames": 521250,
+  "period_ms": 10.001,
+  "period_p01_ms": 8.777,
+  "period_p99_ms": 11.209,
+  "jitter_std_ms": 0.353,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   254,
+   59,
+   0,
+   0,
+   0,
+   60,
+   0,
+   0
+  ],
+  "byte_max": [
+   254,
+   95,
+   0,
+   0,
+   0,
+   71,
+   0,
+   0
+  ],
+  "byte_unique": [
+   1,
+   34,
+   1,
+   1,
+   1,
+   12,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.006,
+   0.0,
+   0.0,
+   0.0,
+   0.009,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 263,
+  "win_count_mean": 9.916,
+  "win_count_std": 0.524,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x1f1": {
+  "n_frames": 260292,
+  "period_ms": 19.998,
+  "period_p01_ms": 19.222,
+  "period_p99_ms": 20.91,
+  "jitter_std_ms": 0.2,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   8,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   8,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 1,
+  "win_count_mean": 4.953,
+  "win_count_std": 0.297,
+  "win_count_p999": 6.0,
+  "win_count_max": 6
+ },
+ "0x260": {
+  "n_frames": 520588,
+  "period_ms": 10.002,
+  "period_p01_ms": 8.723,
+  "period_p99_ms": 11.27,
+  "jitter_std_ms": 0.406,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   17,
+   20,
+   19,
+   48,
+   8,
+   141,
+   72,
+   0
+  ],
+  "byte_max": [
+   33,
+   41,
+   41,
+   48,
+   255,
+   150,
+   138,
+   63
+  ],
+  "byte_unique": [
+   17,
+   22,
+   23,
+   1,
+   2,
+   9,
+   67,
+   64
+  ],
+  "byte_mean_abs_step": [
+   0.039,
+   0.078,
+   0.066,
+   0.0,
+   0.0,
+   0.011,
+   0.602,
+   24.588
+  ],
+  "n_unique_payloads": 23972,
+  "win_count_mean": 9.904,
+  "win_count_std": 0.576,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x2a0": {
+  "n_frames": 519930,
+  "period_ms": 10.004,
+  "period_p01_ms": 8.634,
+  "period_p99_ms": 11.33,
+  "jitter_std_ms": 0.462,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   131,
+   28,
+   150,
+   2,
+   189,
+   0
+  ],
+  "byte_max": [
+   100,
+   0,
+   155,
+   29,
+   151,
+   2,
+   189,
+   0
+  ],
+  "byte_unique": [
+   8,
+   1,
+   25,
+   2,
+   2,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   48.057,
+   0.0,
+   0.004,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 108,
+  "win_count_mean": 9.891,
+  "win_count_std": 0.624,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x2b0": {
+  "n_frames": 29840,
+  "period_ms": 10.008,
+  "period_p01_ms": 9.144,
+  "period_p99_ms": 10.881,
+  "jitter_std_ms": 0.281,
+  "dlc_allowed": [
+   5
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   5,
+   4,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   255,
+   255,
+   2,
+   7,
+   249,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   3,
+   3,
+   2,
+   2,
+   50,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.162,
+   0.089,
+   0.0,
+   0.001,
+   39.053,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 50,
+  "win_count_mean": 9.796,
+  "win_count_std": 0.803,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x2c0": {
+  "n_frames": 519834,
+  "period_ms": 9.991,
+  "period_p01_ms": 9.054,
+  "period_p99_ms": 10.939,
+  "jitter_std_ms": 0.301,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   20,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   21,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   2,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 2,
+  "win_count_mean": 9.89,
+  "win_count_std": 0.642,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x316": {
+  "n_frames": 521425,
+  "period_ms": 10.004,
+  "period_p01_ms": 7.965,
+  "period_p99_ms": 12.015,
+  "jitter_std_ms": 0.685,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   5,
+   20,
+   0,
+   8,
+   20,
+   29,
+   0,
+   109
+  ],
+  "byte_max": [
+   5,
+   41,
+   252,
+   12,
+   41,
+   35,
+   0,
+   118
+  ],
+  "byte_unique": [
+   1,
+   22,
+   64,
+   5,
+   22,
+   7,
+   1,
+   10
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.078,
+   2.408,
+   0.005,
+   0.078,
+   0.026,
+   0.0,
+   0.003
+  ],
+  "n_unique_payloads": 8473,
+  "win_count_mean": 9.92,
+  "win_count_std": 0.523,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x329": {
+  "n_frames": 519026,
+  "period_ms": 10.003,
+  "period_p01_ms": 8.553,
+  "period_p99_ms": 11.437,
+  "jitter_std_ms": 0.533,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   12,
+   179,
+   126,
+   20,
+   17,
+   32,
+   0,
+   20
+  ],
+  "byte_max": [
+   220,
+   192,
+   127,
+   20,
+   18,
+   32,
+   0,
+   20
+  ],
+  "byte_unique": [
+   5,
+   14,
+   2,
+   1,
+   2,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   13.312,
+   0.006,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 152,
+  "win_count_mean": 9.874,
+  "win_count_std": 0.69,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x350": {
+  "n_frames": 519397,
+  "period_ms": 9.996,
+  "period_p01_ms": 8.797,
+  "period_p99_ms": 11.201,
+  "jitter_std_ms": 0.379,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   5,
+   32,
+   4,
+   104,
+   113,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   5,
+   32,
+   244,
+   104,
+   123,
+   0,
+   0,
+   255
+  ],
+  "byte_unique": [
+   1,
+   1,
+   16,
+   1,
+   11,
+   1,
+   1,
+   169
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   30.413,
+   0.0,
+   0.09,
+   0.0,
+   0.0,
+   42.423
+  ],
+  "n_unique_payloads": 169,
+  "win_count_mean": 9.881,
+  "win_count_std": 0.648,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x370": {
+  "n_frames": 519413,
+  "period_ms": 10.0,
+  "period_p01_ms": 8.644,
+  "period_p99_ms": 11.369,
+  "jitter_std_ms": 0.416,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   32,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   0,
+   32,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 1,
+  "win_count_mean": 9.882,
+  "win_count_std": 0.623,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x430": {
+  "n_frames": 260970,
+  "period_ms": 19.999,
+  "period_p01_ms": 19.508,
+  "period_p99_ms": 20.569,
+  "jitter_std_ms": 0.169,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 1,
+  "win_count_mean": 4.965,
+  "win_count_std": 0.245,
+  "win_count_p999": 6.0,
+  "win_count_max": 6
+ },
+ "0x43f": {
+  "n_frames": 519777,
+  "period_ms": 10.0,
+  "period_p01_ms": 8.351,
+  "period_p99_ms": 11.662,
+  "jitter_std_ms": 0.495,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   64,
+   96,
+   255,
+   112,
+   0,
+   7,
+   0
+  ],
+  "byte_max": [
+   16,
+   64,
+   96,
+   255,
+   126,
+   255,
+   12,
+   0
+  ],
+  "byte_unique": [
+   2,
+   1,
+   1,
+   1,
+   15,
+   256,
+   6,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.003,
+   2.99,
+   0.006,
+   0.0
+  ],
+  "n_unique_payloads": 8170,
+  "win_count_mean": 9.889,
+  "win_count_std": 0.599,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x440": {
+  "n_frames": 518348,
+  "period_ms": 10.0,
+  "period_p01_ms": 8.515,
+  "period_p99_ms": 11.522,
+  "jitter_std_ms": 0.496,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   255,
+   0,
+   0,
+   0,
+   255,
+   0,
+   7,
+   0
+  ],
+  "byte_max": [
+   255,
+   0,
+   0,
+   0,
+   255,
+   255,
+   12,
+   0
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   256,
+   6,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   2.995,
+   0.006,
+   0.0
+  ],
+  "n_unique_payloads": 1244,
+  "win_count_mean": 9.862,
+  "win_count_std": 0.699,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x4b1": {
+  "n_frames": 260560,
+  "period_ms": 19.998,
+  "period_p01_ms": 19.215,
+  "period_p99_ms": 20.937,
+  "jitter_std_ms": 0.208,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   41,
+   39,
+   39,
+   35,
+   0,
+   0,
+   0,
+   154
+  ],
+  "byte_unique": [
+   2,
+   2,
+   2,
+   2,
+   1,
+   1,
+   1,
+   2
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.001
+  ],
+  "n_unique_payloads": 2,
+  "win_count_mean": 4.957,
+  "win_count_std": 0.281,
+  "win_count_p999": 6.0,
+  "win_count_max": 6
+ },
+ "0x4f0": {
+  "n_frames": 259268,
+  "period_ms": 19.997,
+  "period_p01_ms": 18.504,
+  "period_p99_ms": 21.517,
+  "jitter_std_ms": 0.444,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   128,
+   0,
+   103,
+   209,
+   19
+  ],
+  "byte_max": [
+   0,
+   0,
+   0,
+   128,
+   0,
+   105,
+   209,
+   19
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   3,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 3,
+  "win_count_mean": 4.94,
+  "win_count_std": 0.35,
+  "win_count_p999": 6.0,
+  "win_count_max": 6
+ },
+ "0x545": {
+  "n_frames": 517693,
+  "period_ms": 10.003,
+  "period_p01_ms": 8.283,
+  "period_p99_ms": 11.679,
+  "jitter_std_ms": 0.568,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   216,
+   0,
+   0,
+   124,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   216,
+   115,
+   0,
+   142,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   1,
+   45,
+   1,
+   19,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   36.356,
+   0.0,
+   0.802,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 494,
+  "win_count_mean": 9.849,
+  "win_count_std": 0.786,
+  "win_count_p999": 11.0,
+  "win_count_max": 11
+ },
+ "0x5a0": {
+  "n_frames": 5172,
+  "period_ms": 999.237,
+  "period_p01_ms": 996.37,
+  "period_p99_ms": 1001.129,
+  "jitter_std_ms": 0.719,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 1,
+  "win_count_mean": 1.0,
+  "win_count_std": 0.0,
+  "win_count_p999": 1.0,
+  "win_count_max": 1
+ },
+ "0x5a2": {
+  "n_frames": 5176,
+  "period_ms": 999.412,
+  "period_p01_ms": 995.787,
+  "period_p99_ms": 1001.362,
+  "jitter_std_ms": 0.843,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   165,
+   1,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   5,
+   0,
+   165,
+   1,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   3,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.044,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 3,
+  "win_count_mean": 1.0,
+  "win_count_std": 0.0,
+  "win_count_p999": 1.0,
+  "win_count_max": 1
+ },
+ "0x5f0": {
+  "n_frames": 103733,
+  "period_ms": 50.0,
+  "period_p01_ms": 48.295,
+  "period_p99_ms": 51.843,
+  "jitter_std_ms": 0.521,
+  "dlc_allowed": [
+   2
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_max": [
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "byte_unique": [
+   2,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.001,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 2,
+  "win_count_mean": 1.981,
+  "win_count_std": 0.14,
+  "win_count_p999": 2.0,
+  "win_count_max": 3
+ },
+ "0x690": {
+  "n_frames": 51769,
+  "period_ms": 99.998,
+  "period_p01_ms": 91.867,
+  "period_p99_ms": 107.676,
+  "jitter_std_ms": 1.552,
+  "dlc_allowed": [
+   8
+  ],
+  "byte_min": [
+   0,
+   0,
+   0,
+   0,
+   160,
+   2,
+   0,
+   0
+  ],
+  "byte_max": [
+   0,
+   0,
+   1,
+   0,
+   160,
+   66,
+   0,
+   0
+  ],
+  "byte_unique": [
+   1,
+   1,
+   2,
+   1,
+   1,
+   3,
+   1,
+   1
+  ],
+  "byte_mean_abs_step": [
+   0.0,
+   0.0,
+   0.206,
+   0.0,
+   0.0,
+   0.017,
+   0.0,
+   0.0
+  ],
+  "n_unique_payloads": 6,
+  "win_count_mean": 1.0,
+  "win_count_std": 0.0,
+  "win_count_p999": 1.0,
+  "win_count_max": 1
+ }
+}

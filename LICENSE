@@ -1,0 +1,35 @@
+Elyndra - AI-Assisted ECU Diagnostic and Calibration System
+============================================================
+
+This project is publicly viewable for portfolio purposes only.
+No license is granted for reuse, redistribution, or submission.
+Contact the author for permission access.
+
+All rights reserved.
+
+NOTICE REGARDING AUTOMOTIVE CALIBRATION:
+
+This software includes capabilities for ECU calibration and hot calibration
+(online calibration). The following restrictions apply:
+
+1. DO NOT apply unvalidated AI-generated calibration changes to a road-going
+   vehicle. Build and validate the diagnostic system first. Develop calibration
+   and hot-calibration capabilities separately on a compatible bench ECU.
+
+2. Hot calibration is only demonstrated on compatible bench ECUs that
+   explicitly support online calibration. Do not assume every ECU supports
+   hot calibration or calibration-page switching.
+
+3. All live ECU writes require:
+   a) ECU connected and responsive
+   b) ECU explicitly reports calibration support (never assumed)
+   c) Member 4 safety authorization
+   d) Target within declared A2L min/max bounds
+   e) Readback verification after write
+
+4. Arbitrary live memory writes are never performed.
+
+5. A mandatory baseline snapshot must be recorded before any change, with a
+   tested recovery/rollback procedure available.
+
+By viewing or using this code, you agree to these restrictions.

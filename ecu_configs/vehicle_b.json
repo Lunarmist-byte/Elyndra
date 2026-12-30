@@ -1,0 +1,26 @@
+
+{
+    "profile_name": "Elyndra Vehicle B",
+    "profile_id": "ELYNDRA_VEHICLE_B",
+    "vehicle_name": "Test Vehicle B",
+    "ecu_type": "Generic CAN ECU",
+    "protocol": "CAN",
+    "can_settings": {
+        "bitrate": 250000,
+        "is_extended_id": false,
+        "max_dlc": 8
+    },
+    "dbc_file": "dbc/second_vehicle.dbc",
+    "signals": {
+        "BatteryVoltage": {
+            "standard_name": "battery_voltage",
+            "unit": "V",
+            "description": "Battery voltage"
+        },
+        "EngineTemperature": {
+            "standard_name": "engine_temperature",
+            "unit": "degC",
+            "description": "Engine temperature"
+        }
+    }
+}
